@@ -42,7 +42,11 @@ export function buildLinkIndex(kept: Draft[], linkKeys: Map<Draft, string[]>): L
     for (const k of linkKeys.get(d) ?? []) index.set(`${d.pack}:${k}`, target);
     const slug = d.doc.system.slug ?? slugify(d.doc.name);
     if (d.collection === "actions") actionsBySlug.set(slug, target);
-    if (d.collection === "equipment" && d.doc.type === "weapon") weaponsBySlug.set(d.doc.system.baseItem ?? slug, target);
+    if (d.collection === "equipment" && d.doc.type === "weapon") {
+      // Magic weapons share the base item of the plain one ("scimitar"), which must win.
+      const base = d.doc.system.baseItem ?? slug;
+      if (base === slug || !weaponsBySlug.has(base)) weaponsBySlug.set(base, target);
+    }
   }
   return { index, actionsBySlug, weaponsBySlug };
 }
