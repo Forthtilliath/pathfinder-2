@@ -1,0 +1,200 @@
+/** Computes the character sheet from the choices. The page and the PDF both draw this object. */
+import { ATTRIBUTE_NAMES, signed } from "./attributes.ts";
+import { CHOICE_PROFICIENCIES } from "./class-rules.ts";
+import { attributeModifiers, chosenOptions, pick, type RulesIndex, skillPlan } from "./rules.ts";
+import { type Strike, strikes } from "./strikes.ts";
+import { ATTRIBUTES, type Attribute, type ClassChoice, type ClassOption, type Draft, type ItemOption, type RankValue, type Save } from "./types.ts";
+
+export const STARTING_MONEY = 1500;
+export const RANK_NAMES: Record<RankValue, string> = { 0: "Inexpérimenté", 1: "Qualifié", 2: "Expert" };
+const SAVE_ATTRIBUTES: Record<Save, Attribute> = { fortitude: "con", reflex: "dex", will: "wis" };
+export const SAVE_NAMES: Record<Save, string> = { fortitude: "Vigueur", reflex: "Réflexes", will: "Volonté" };
+
+/** Proficiency bonus at level 1: nothing when untrained, level + 2 per rank otherwise. */
+export const proficiency = (rank: RankValue): number => (rank === 0 ? 0 : 1 + rank * 2);
+
+export interface Rated {
+  name: string;
+  rank: RankValue;
+  total: number;
+}
+
+export interface SheetSkill extends Rated {
+  id: string;
+  attribute: Attribute;
+}
+
+export interface Sheet {
+  name: string;
+  player: string;
+  concept: string;
+  ancestry?: string;
+  heritage?: string;
+  background?: string;
+  className?: string;
+  /** "Muse : Virtuose". */
+  choices: { title: string; value: string }[];
+  classNotes: string;
+  deity?: string;
+  attributes: { id: Attribute; name: string; mod: number; key: boolean }[];
+  hp: number | null;
+  ac: number;
+  acDetail: string;
+  shield?: { name: string; ac: number; hardness: number; hp: string };
+  speed: number | null;
+  size?: string;
+  senses?: string;
+  perception: Rated | null;
+  saves: Rated[];
+  classDc: number | null;
+  spellAttack: number | null;
+  spellDc: number | null;
+  skills: SheetSkill[];
+  lores: Rated[];
+  strikes: Strike[];
+  feats: { name: string; source: string }[];
+  features: string[];
+  spells?: { tradition: string; mode: string; slots: number; cantrips: string[]; ranked: string[] };
+  equipment: { name: string; quantity: number }[];
+  bulk: string;
+  overloaded: boolean;
+  /** Copper pieces left; negative when the budget is exceeded. */
+  money: number;
+  languages: string;
+  appearance: string;
+  notes: string;
+}
+
+/** 1230 → "12 po 3 pa". */
+export function formatMoney(copper: number): string {
+  const n = Math.abs(copper);
+  const parts = [
+    [Math.floor(n / 100), "po"],
+    [Math.floor(n / 10) % 10, "pa"],
+    [n % 10, "pc"],
+  ].filter(([v]) => v);
+  return (copper < 0 ? "-" : "") + (parts.map(([v, unit]) => `${v} ${unit}`).join(" ") || "0 po");
+}
+
+export const formatMetres = (m: number): string => `${String(m).replace(".", ",")} m`;
+
+/** Every bought item with its quantity. */
+export function ownedItems(d: Draft, ix: RulesIndex): { item: ItemOption; quantity: number }[] {
+  const single = [d.armor, d.shield, ...d.weapons].map((id) => ({ id, quantity: 1 }));
+  return [...single, ...d.gear].flatMap(({ id, quantity }) => {
+    const item = pick(ix.items, id);
+    return item ? [{ item, quantity }] : [];
+  });
+}
+
+const spent = (owned: { item: ItemOption; quantity: number }[]) => owned.reduce((n, o) => n + o.item.price * o.quantity, 0);
+
+function armorClass(armor: ItemOption["armor"], cls: ClassOption | undefined, chosen: ClassChoice[], dex: number) {
+  const category = armor?.category ?? "unarmored";
+  const granted = chosen.map((c) => CHOICE_PROFICIENCIES[c.id]?.defenses?.[category] ?? 0);
+  const rank = Math.max(cls?.defenses[category] ?? 0, ...granted) as RankValue;
+  const dexBonus = armor && armor.dexCap !== null ? Math.min(dex, armor.dexCap) : dex;
+  const item = armor?.ac ?? 0;
+  const detail = `10 ${signed(dexBonus)} Dex ${signed(proficiency(rank))} maîtrise${item ? ` ${signed(item)} armure` : ""}`;
+  return { ac: 10 + dexBonus + proficiency(rank) + item, detail, trained: rank > 0 };
+}
+
+function feats(d: Draft, ix: RulesIndex): Sheet["feats"] {
+  const list: [string | null | undefined, string][] = [
+    [d.ancestryFeat, "ascendance"],
+    [pick(ix.backgrounds, d.background)?.feat, "historique"],
+    [d.classFeat, "classe"],
+    ...d.extraFeats.map((id): [string, string] => [id, "supplémentaire"]),
+  ];
+  return list.flatMap(([id, source]) => {
+    const feat = pick(ix.feats, id ?? null);
+    return feat ? [{ name: feat.name, source }] : [];
+  });
+}
+
+export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
+  const ancestry = pick(ix.ancestries, d.ancestry);
+  const background = pick(ix.backgrounds, d.background);
+  const cls = pick(ix.classes, d.classId);
+  const chosen = chosenOptions(d, cls);
+  const mods = attributeModifiers(d, ix);
+  const rate = (name: string, rank: RankValue, attribute: Attribute, penalty = 0): Rated => ({
+    name,
+    rank,
+    total: mods[attribute] + proficiency(rank) + penalty,
+  });
+
+  const armor = pick(ix.items, d.armor)?.armor;
+  const strongEnough = !armor || mods.str >= armor.strength;
+  const defense = armorClass(armor, cls, chosen, mods.dex);
+  const checkPenalty = (skill: string): number => {
+    if (!armor || (armor.flexible && ["acrobaties", "athletisme"].includes(skill))) return 0;
+    if (strongEnough && !(armor.noisy && skill === "discretion")) return 0;
+    return armor.checkPenalty;
+  };
+  // Enough Strength takes 1.5 m off the speed penalty.
+  const speedPenalty = armor ? Math.min(0, armor.speedPenalty + (strongEnough ? 1.5 : 0)) : 0;
+
+  const saveRank = (save: Save): RankValue =>
+    Math.max(cls?.saves[save] ?? 0, ...chosen.map((c) => CHOICE_PROFICIENCIES[c.id]?.saves?.[save] ?? 0)) as RankValue;
+  const { granted } = skillPlan(d, ix);
+  const shieldItem = pick(ix.items, d.shield);
+  const owned = ownedItems(d, ix);
+  const bulk = owned.reduce((n, o) => n + o.item.bulk * o.quantity, 0);
+  const key = d.keyAttribute ? mods[d.keyAttribute] : null;
+  const spellAttribute = cls?.spellAttribute ?? d.keyAttribute;
+  const spellMod = cls?.hasSpellDc && spellAttribute ? mods[spellAttribute] + proficiency(1) : null;
+  const names = (ids: string[]) => ids.flatMap((id) => ix.spells.get(id)?.name ?? []);
+
+  return {
+    name: d.name.trim(),
+    player: d.player.trim(),
+    concept: d.concept.trim(),
+    ancestry: ancestry?.name,
+    heritage: pick(ix.heritages, d.heritage)?.name,
+    background: background?.name,
+    className: cls?.name,
+    choices: (cls?.groups ?? []).flatMap((g) => {
+      const value = g.options.filter((o) => d.choices[g.id]?.includes(o.id)).map((o) => o.name);
+      return value.length ? [{ title: g.title, value: value.join(", ") }] : [];
+    }),
+    classNotes: d.classNotes.trim(),
+    deity: pick(ix.deities, d.deity)?.name,
+    attributes: ATTRIBUTES.map((id) => ({ id, name: ATTRIBUTE_NAMES[id], mod: mods[id], key: d.keyAttribute === id })),
+    hp: ancestry && cls ? ancestry.hp + cls.hp + mods.con : null,
+    ac: defense.ac,
+    acDetail: defense.detail,
+    shield: shieldItem?.shield && { name: shieldItem.name, ...shieldItem.shield },
+    speed: ancestry ? Math.max(1.5, ancestry.speed + speedPenalty) : null,
+    size: ancestry?.size,
+    senses: ancestry?.senses,
+    perception: cls ? rate("Perception", cls.perception, "wis") : null,
+    saves: (Object.keys(SAVE_NAMES) as Save[]).map((s) => rate(SAVE_NAMES[s], saveRank(s), SAVE_ATTRIBUTES[s])),
+    classDc: cls?.hasClassDc && key !== null ? 10 + key + proficiency(1) : null,
+    spellAttack: spellMod,
+    spellDc: spellMod === null ? null : 10 + spellMod,
+    skills: [...ix.skills.values()].map((s) => {
+      const rank: RankValue = granted.has(s.id) || d.skills.includes(s.id) ? 1 : 0;
+      const physical = s.attribute === "str" || s.attribute === "dex";
+      return { id: s.id, attribute: s.attribute, ...rate(s.name, rank, s.attribute, physical ? checkPenalty(s.id) : 0) };
+    }),
+    lores: [...(background?.lore ? [background.lore] : []), ...d.lores.map((l) => l.trim()).filter(Boolean)].map((l) => rate(l, 1, "int")),
+    strikes: strikes(d, ix, mods, cls, chosen),
+    feats: feats(d, ix),
+    features: (cls?.features ?? []).map((f) => f.name),
+    spells: cls?.casting && {
+      tradition: d.tradition ?? "",
+      mode: cls.casting.mode === "prepared" ? "préparés" : "spontanés",
+      slots: cls.casting.slots,
+      cantrips: names(d.cantrips),
+      ranked: names(d.spells),
+    },
+    equipment: owned.map((o) => ({ name: o.item.name, quantity: o.quantity })),
+    bulk: `${Math.floor(bulk / 10)}${bulk % 10 ? ` + ${bulk % 10} L` : ""} / ${5 + mods.str}`,
+    overloaded: Math.floor(bulk / 10) > 5 + mods.str,
+    money: STARTING_MONEY - spent(owned),
+    languages: d.languages.trim(),
+    appearance: d.appearance.trim(),
+    notes: d.notes.trim(),
+  };
+}
