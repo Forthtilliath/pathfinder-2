@@ -1,9 +1,10 @@
 /** The steps of the builder and what is still missing in each. */
 import { FREE_BOOSTS, chosenOptions, givenTradition, pick, type RulesIndex, skillPlan } from "./rules.ts";
+import { gainedLevels, groupRank, LEVEL_BOOSTS, levelChoices, spellsToPick } from "./levels.ts";
 import { formatMoney, ownedItems, STARTING_MONEY } from "./sheet.ts";
 import type { Draft } from "./types.ts";
 
-export type StepId = "concept" | "ancestry" | "background" | "class" | "attributes" | "skills" | "spells" | "equipment" | "finish";
+export type StepId = "concept" | "ancestry" | "background" | "class" | "attributes" | "skills" | "levels" | "spells" | "equipment" | "finish";
 
 export interface StepDef {
   id: StepId;
@@ -19,13 +20,15 @@ const STEPS: StepDef[] = [
   { id: "class", label: "Classe", title: "Choisissez une classe", intro: "Ce que votre personnage fait en combat et ailleurs. C'est le choix qui compte le plus." },
   { id: "attributes", label: "Attributs", title: "Répartissez les primes d'attributs", intro: "Chaque prime vaut +1. Pour commencer simplement : montez d'abord l'attribut essentiel de la classe." },
   { id: "skills", label: "Compétences", title: "Choisissez les compétences", intro: "Vous êtes qualifié dans chacune : elle gagne +3. Celles déjà cochées viennent de vos choix précédents." },
+  { id: "levels", label: "Niveaux", title: "Choisissez les améliorations", intro: "Chaque niveau gagné ouvre de nouveaux choix. Le reste (points de vie, maîtrises, aptitudes) se met à jour tout seul." },
   { id: "spells", label: "Sorts", title: "Choisissez les sorts", intro: "Les tours de magie se lancent à volonté, les sorts de rang 1 un nombre limité de fois par jour." },
   { id: "equipment", label: "Équipement", title: "Achetez l'équipement", intro: "Vous commencez avec 15 pièces d'or. Prenez une arme, une armure si votre classe s'en sert, puis le reste." },
   { id: "finish", label: "Finitions", title: "Dernières touches", intro: "Complétez ce que vous voulez, vérifiez la feuille, puis téléchargez-la." },
 ];
 
-/** The spells step only exists for spellcasting classes. */
-export const visibleSteps = (d: Draft, ix: RulesIndex): StepDef[] => STEPS.filter((s) => s.id !== "spells" || !!pick(ix.classes, d.classId)?.casting);
+/** The spells step only exists for spellcasting classes, the levels one from level 2. */
+export const visibleSteps = (d: Draft, ix: RulesIndex): StepDef[] =>
+  STEPS.filter((s) => (s.id === "spells" ? !!pick(ix.classes, d.classId)?.casting : s.id !== "levels" || d.level > 1));
 
 const count = (n: number, singular: string, plural = `${singular}s`) => `${n} ${n > 1 ? plural : singular}`;
 
@@ -61,22 +64,48 @@ function skillIssues(d: Draft, ix: RulesIndex): string[] {
   ];
 }
 
+/** What a level still offers, in a few words. */
+export function levelMissing(d: Draft, ix: RulesIndex, level: number): string[] {
+  const gains = gainedLevels(pick(ix.classes, d.classId), d).find((l) => l.level === level);
+  if (!gains) return [];
+  const c = levelChoices(d, level);
+  const missing: [boolean, string][] = [
+    [gains.boosts && c.boosts.length < LEVEL_BOOSTS, "primes d'attributs"],
+    [gains.classFeat && !c.classFeat, "don de classe"],
+    [gains.ancestryFeat && !c.ancestryFeat, "don ancestral"],
+    [gains.generalFeat && !c.generalFeat, "don général"],
+    [gains.skillFeat && !c.skillFeat, "don de compétence"],
+    [gains.skillIncrease && !c.skillIncrease, "amélioration de compétence"],
+    [!!gains.saveRank && !c.save, "jet de sauvegarde"],
+    [level === 5 && !!groupRank(d, "simple") && !d.weaponGroup, "groupe d'armes"],
+  ];
+  return missing.flatMap(([open, label]) => (open ? [label] : []));
+}
+
+function levelIssues(d: Draft, ix: RulesIndex): string[] {
+  if (!d.classId) return ["Choisissez d'abord une classe."];
+  return gainedLevels(pick(ix.classes, d.classId), d).flatMap(({ level }) => {
+    const missing = levelMissing(d, ix, level);
+    return missing.length ? [`Niveau ${level} : ${missing.join(", ")}.`] : [];
+  });
+}
+
 function spellIssues(d: Draft, ix: RulesIndex): string[] {
   const cls = pick(ix.classes, d.classId);
   if (!cls?.casting) return [];
   if (!d.tradition) return [givenTradition(cls, chosenOptions(d, cls)) ? "" : "Indiquez votre tradition magique."].filter(Boolean);
   const cantrips = cls.casting.cantrips - d.cantrips.length;
-  const spells = cls.casting.spells - d.spells.length;
+  const spells = spellsToPick(cls.casting, d.level).reduce((a, b) => a + b, 0) - d.spells.length;
   return [
     ...(cantrips > 0 ? [`Choisissez encore ${count(cantrips, "tour de magie", "tours de magie")}.`] : []),
-    ...(spells > 0 ? [`Choisissez encore ${count(spells, "sort")} de rang 1.`] : []),
+    ...(spells > 0 ? [`Choisissez encore ${count(spells, "sort")}${d.level < 3 ? " de rang 1" : ""}.`] : []),
   ];
 }
 
 function equipmentIssues(d: Draft, ix: RulesIndex): string[] {
   const owned = ownedItems(d, ix);
   if (!owned.length) return ["Achetez au moins un objet."];
-  const over = owned.reduce((n, o) => n + o.item.price * o.quantity, 0) - STARTING_MONEY;
+  const over = owned.reduce((n, o) => n + o.item.price * o.quantity, 0) - STARTING_MONEY - d.earned * 100;
   return over > 0 ? [`Vous dépassez votre budget de ${formatMoney(over)}.`] : [];
 }
 
@@ -99,6 +128,8 @@ export function stepIssues(step: StepId, d: Draft, ix: RulesIndex): string[] {
       return attributeIssues(d, ix);
     case "skills":
       return d.classId ? skillIssues(d, ix) : ["Choisissez d'abord une classe."];
+    case "levels":
+      return levelIssues(d, ix);
     case "spells":
       return spellIssues(d, ix);
     case "equipment":

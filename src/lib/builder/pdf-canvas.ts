@@ -150,19 +150,24 @@ export function flow(canvas: Canvas, blocks: Block[], first: Column, next: () =>
     if (column.newPage) canvas.addPage();
     y = column.y;
   };
-  for (const block of blocks) {
-    if (y + 14 + LINE * 2 > column.bottom) advance();
-    canvas.heading(block.title, column.x, y, column.width);
+  /** Section title, in the next column when it would stand alone at the bottom of this one. */
+  const open = (title: string) => {
+    while (y + 14 + LINE * 2 > column.bottom) advance();
+    canvas.heading(title, column.x, y, column.width);
     y += 14 + LINE;
+  };
+  for (const block of blocks) {
+    open(block.title);
     for (const line of block.lines) {
       const font = line.bold ? "bold" : "regular";
       const color = line.muted ? COLORS.muted : COLORS.ink;
       const rightWidth = line.right ? canvas.fonts.bold.widthOfTextAtSize(line.right, SIZE) + 8 : 0;
       const rows = canvas.wrap(line.text, column.width - 8 - rightWidth, SIZE, font);
       rows.forEach((row, i) => {
-        if (y > column.bottom) {
+        // A bold line introduces the next one: they stay together.
+        if (y + (line.bold ? LINE : 0) > column.bottom) {
           advance();
-          y += LINE;
+          open(`${block.title} (suite)`);
         }
         canvas.text(row, column.x + 4, y, { size: SIZE, font, color });
         if (i === 0 && line.right) canvas.text(line.right, column.x + column.width - 4, y, { size: SIZE, font: "bold", align: "right" });

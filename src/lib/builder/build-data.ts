@@ -42,13 +42,13 @@ function ancestries(): AncestryOption[] {
 /** Half-elves and half-orcs also use the feats of the ancestry they descend from. */
 const HERITAGE_ANCESTRIES: Record<string, string> = { aiuvarin: "elfe", dromaar: "orc" };
 
-function heritages(ancestryOptions: AncestryOption[]): HeritageOption[] {
+export function heritages(ancestryOptions: AncestryOption[], above = false): HeritageOption[] {
   const ancestryOf = new Map<string, string>();
   for (const a of entries("ancestries")) for (const r of a.related) if (r.collection === "heritages") for (const id of r.ids) ancestryOf.set(id, a.id);
   const linked = new Set(ancestryOptions.flatMap((a) => a.feats));
   // The feats of versatile heritages are not linked to them in the data: matched by trait, or by name in their text.
   const loose = entries("feats")
-    .filter((f) => f.level === 1 && fact(f, "Catégorie") === "Ascendance" && !linked.has(f.id))
+    .filter((f) => (above ? (f.level ?? 0) > 1 : f.level === 1) && fact(f, "Catégorie") === "Ascendance" && !linked.has(f.id))
     .map((f) => ({ id: f.id, traits: f.traits, text: normalize([f.name.value, fact(f, "Prérequis"), plainText(f.description.value)].join(" ")) }));
   return entries("heritages").filter((e) => ancestryOf.has(e.id) || e.filters.ancestry?.includes("Polyvalent")).map((e) => {
     const ancestry = ancestryOf.get(e.id);
@@ -76,27 +76,35 @@ function backgrounds(): BackgroundOption[] {
   });
 }
 
-function feats(ids: Set<string>): FeatOption[] {
+/** « Vous pouvez choisir ce don plusieurs fois », in its various wordings. */
+const REPEATABLE = /(prendre|choisir|sélectionner) (ce don|Déflagration élémentaire améliorée)[^.]{0,20}(plusieurs (fois|reprises)|(plus d['’]une|deuxième|seconde|nouvelle|deux|trois|quatre|cinq) fois)/;
+
+/** Feats of level 1, or above; `ids` are kept whatever their category. */
+export function feats(ids: Set<string>, above = false): FeatOption[] {
+  const open = above ? ["Général", "Compétence", "Archétype"] : ["Général", "Compétence", "Ascendance"];
   return entries("feats")
-    .filter((e) => ids.has(e.id) || (e.level === 1 && ["Général", "Compétence", "Ascendance"].includes(fact(e, "Catégorie") ?? "")))
+    .filter((e) => (above ? (e.level ?? 0) > 1 : ids.has(e.id) || e.level === 1) && (ids.has(e.id) || open.includes(fact(e, "Catégorie") ?? "")))
     .map((e) => {
       const prerequisites = fact(e, "Prérequis");
       return {
-        ...option(e),
-        category: fact(e, "Catégorie") ?? "",
+        ...option(e, above ? 90 : 170),
+        level: e.level ?? 1,        category: fact(e, "Catégorie") ?? "",
         cost: e.actionCost,
         prerequisites,
         ...(prerequisites && { meta: `Prérequis : ${prerequisites}` }),
+        ...(REPEATABLE.test(e.description.value) && { repeatable: true as const }),
       };
     });
 }
 
-/** Rank 1 spells and cantrips that belong to a tradition (class-only cantrips come with their class choice). */
-function spells(): SpellOption[] {
+/** Rank 1 spells and cantrips, or higher ranks, that belong to a tradition (class-only cantrips come with their class choice). */
+export function spells(above = false): SpellOption[] {
+  const wanted = (e: Entry) => (above ? e.filters.type?.includes("Sort") && (e.level ?? 0) > 1 : e.filters.type?.includes("Tour de magie") || (e.filters.type?.includes("Sort") && e.level === 1));
   return entries("spells")
-    .filter((e) => e.filters.tradition?.length && (e.filters.type?.includes("Tour de magie") || (e.filters.type?.includes("Sort") && e.level === 1)))
+    .filter((e) => e.filters.tradition?.length && wanted(e))
     .map((e) => ({
-      ...option(e, 130),
+      ...option(e, above ? 90 : 130),
+      rank: e.level ?? 1,
       cantrip: e.filters.type.includes("Tour de magie"),
       traditions: e.filters.tradition as Tradition[],
       cost: e.actionCost,

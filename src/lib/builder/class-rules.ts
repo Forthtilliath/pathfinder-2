@@ -1,9 +1,10 @@
 /**
- * Level 1 class rules that the imported data only holds as prose: the choices
+ * Class rules that the imported data only holds as prose: the choices
  * inside each class, spells known, and a few proficiencies. Ids are checked
  * against the data by tests/builder-data.test.ts.
  */
-import type { ArmorCategory, Attribute, Casting, RankValue, Save } from "./types.ts";
+import type { RankKey } from "../types.ts";
+import type { Attribute, Casting, RankValue } from "./types.ts";
 
 export interface GroupRule {
   id: string;
@@ -182,7 +183,7 @@ export const CLASS_CASTING: Record<string, Casting> = {
     note: "Vos apparitions ajoutent deux tours de magie et un sort de rang 1, indiqués sur leur fiche.",
   },
   barde: { tradition: "Occulte", mode: "spontaneous", slots: 2, cantrips: 5, spells: 2 },
-  conjurateur: { tradition: null, mode: "spontaneous", slots: 1, cantrips: 5, spells: 1 },
+  conjurateur: { tradition: null, mode: "spontaneous", slots: 1, cantrips: 5, spells: 1, bounded: true },
   druide: { tradition: "Primordial", mode: "prepared", slots: 2, cantrips: 5, spells: 2 },
   ensorceleur: {
     tradition: null,
@@ -200,7 +201,7 @@ export const CLASS_CASTING: Record<string, Casting> = {
     spells: 2,
     note: `${BOOK_NOTE} Votre école ajoute un tour de magie et un sort de son cursus.`,
   },
-  magus: { tradition: "Arcanique", mode: "prepared", slots: 1, cantrips: 5, spells: 1, note: BOOK_NOTE },
+  magus: { tradition: "Arcanique", mode: "prepared", slots: 1, cantrips: 5, spells: 1, bounded: true, note: BOOK_NOTE },
   necromancien: { tradition: "Occulte", mode: "prepared", slots: 1, cantrips: 5, spells: 1, note: BOOK_NOTE },
   oracle: { tradition: "Divine", mode: "spontaneous", slots: 3, cantrips: 5, spells: 3 },
   pretre: {
@@ -237,14 +238,36 @@ export const SPELL_ATTRIBUTES: Record<string, Attribute> = { magus: "int", champ
 /** Key attribute left to a class choice (no fact in the data). */
 export const KEY_ATTRIBUTE_FIXES: Record<string, Attribute[]> = { psychiste: ["int", "cha"] };
 
-/** Proficiencies granted by a class choice, on top of the class. */
-export const CHOICE_PROFICIENCIES: Record<
-  string,
-  { defenses?: Partial<Record<ArmorCategory, RankValue>>; saves?: Partial<Record<Save, RankValue>> }
-> = {
-  "pretre-combattant": { defenses: { light: 1, medium: 1 }, saves: { fortitude: 2 } },
-  voyou: { defenses: { medium: 1 } },
+/** Proficiencies granted by a class choice, on top of the class, by level. From the text of each choice. */
+export const CHOICE_RANKS: Record<string, { level: number; ranks: Partial<Record<RankKey | "favored", number>> }[]> = {
+  "pretre-cloitre": [
+    { level: 3, ranks: { fortitude: 2 } },
+    { level: 7, ranks: { spellcasting: 2 } },
+    { level: 11, ranks: { simple: 2, unarmed: 2, favored: 2 } },
+    { level: 15, ranks: { spellcasting: 3 } },
+    { level: 19, ranks: { spellcasting: 4 } },
+  ],
+  "pretre-combattant": [
+    { level: 1, ranks: { light: 1, medium: 1, fortitude: 2 } },
+    { level: 3, ranks: { martial: 1 } },
+    { level: 7, ranks: { simple: 2, unarmed: 2, favored: 2 } },
+    { level: 11, ranks: { spellcasting: 2 } },
+    { level: 13, ranks: { light: 2, medium: 2 } },
+    { level: 15, ranks: { fortitude: 3 } },
+    { level: 19, ranks: { spellcasting: 3, favored: 3 } },
+  ],
+  voyou: [
+    { level: 1, ranks: { medium: 1 } },
+    { level: 13, ranks: { medium: 2 } },
+    { level: 19, ranks: { medium: 3 } },
+  ],
 };
+
+/** Monk paths to perfection: a save of the player's choice becomes master, another one too, then one legendary. */
+export const SAVE_PATHS: Record<string, Record<number, RankValue>> = { moine: { 7: 3, 11: 3, 15: 4 } };
+
+/** Masters one weapon group from level 5. */
+export const WEAPON_GROUP_CLASS = "guerrier";
 
 /** Thief racket: Dexterity instead of Strength on the damage of finesse melee attacks. */
 export const DEX_DAMAGE_CHOICE = "voleur";

@@ -1,6 +1,7 @@
 /** What the choices made so far allow, and the cleanup of the choices they no longer allow. */
 import { LIST_LIMITS } from "./draft.ts";
-import { ATTRIBUTES, type Attribute, type BuilderData, type ClassChoice, type ClassOption, type Draft, type Slot, type Tradition } from "./types.ts";
+import { groupRank, increasedSkills, LEVEL_BOOSTS, levelChoices, maxSpellRank, saveOptions, skillCap } from "./levels.ts";
+import { ATTRIBUTES, type Attribute, type BuilderData, type ClassChoice, type ClassLevel, type ClassOption, type Draft, type FeatOption, type LevelChoices, type LevelData, type Slot, type Tradition } from "./types.ts";
 
 type ById<T> = Map<string, T>;
 export type RulesIndex = { [K in keyof BuilderData]: ById<BuilderData[K][number]> };
@@ -18,6 +19,19 @@ export const indexData = (d: BuilderData): RulesIndex => ({
   deities: byId(d.deities),
   skills: byId(d.skills),
 });
+
+/** The level 1 data completed with the feats and spells of the next levels. */
+export function withLevels(d: BuilderData, more: LevelData): BuilderData {
+  const add = <T extends { id: string; feats: string[] }>(list: T[], extra: Record<string, string[]>) => list.map((o) => ({ ...o, feats: [...o.feats, ...(extra[o.id] ?? [])] }));
+  return {
+    ...d,
+    classes: add(d.classes, more.classFeats),
+    ancestries: add(d.ancestries, more.ancestryFeats),
+    heritages: add(d.heritages, more.heritageFeats),
+    feats: [...d.feats, ...more.feats],
+    spells: [...d.spells, ...more.spells],
+  };
+}
 
 export const pick = <T>(map: ById<T>, id: string | null): T | undefined => (id === null ? undefined : map.get(id));
 
@@ -54,12 +68,14 @@ export function keyAttributes(cls: ClassOption | undefined, chosen: ClassChoice[
   return forced ? [forced] : [...new Set([...cls.keyAttributes, ...chosen.flatMap((c) => c.extraKeyAttribute ?? [])])];
 }
 
-/** Attribute modifiers: each boost is +1 at level 1, the flaw is -1. */
+/** Attribute modifiers: a boost is +1, or half of it from +4 up; the flaw is -1. */
 export function attributeModifiers(d: Draft, ix: RulesIndex): Record<Attribute, number> {
   const mods: Record<Attribute, number> = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
   for (const a of [...d.ancestryBoosts, ...d.backgroundBoosts, d.keyAttribute, ...d.freeBoosts]) if (a) mods[a]++;
   const flaw = pick(ix.ancestries, d.ancestry)?.flaw;
   if (flaw && !d.freeAncestryBoosts) mods[flaw]--;
+  for (let level = 2; level <= d.level; level++) for (const a of levelChoices(d, level).boosts) mods[a] += mods[a] >= 4 ? 0.5 : 1;
+  for (const a of ATTRIBUTES) mods[a] = Math.floor(mods[a]);
   return mods;
 }
 
@@ -102,6 +118,58 @@ export const ancestryFeatIds = (d: Draft, ix: RulesIndex): string[] => [
   ...new Set([...(pick(ix.ancestries, d.ancestry)?.feats ?? []), ...(pick(ix.heritages, d.heritage)?.feats ?? [])]),
 ];
 
+/** Skills trained by any means, before the increases. */
+export const trainedSkills = (d: Draft, ix: RulesIndex): Set<string> => new Set([...skillPlan(d, ix).granted.keys(), ...d.skills]);
+
+/** Skills an increase taken at this level may raise. */
+export function increasable(d: Draft, ix: RulesIndex, level: number): string[] {
+  const ranks = increasedSkills(d, trainedSkills(d, ix), level - 1);
+  return [...ix.skills.keys()].filter((id) => (ranks.get(id) ?? 0) < skillCap(level));
+}
+
+export type FeatSlot = "classFeat" | "ancestryFeat" | "skillFeat" | "generalFeat";
+
+/** Whether a feat fits a slot of this level. Prerequisites are shown, not checked. */
+export function featFits(slot: FeatSlot, feat: FeatOption | undefined, level: number, cls: ClassOption, ancestryFeats: Set<string>): boolean {
+  if (!feat || feat.level > level) return false;
+  if (slot === "ancestryFeat") return ancestryFeats.has(feat.id);
+  if (slot === "skillFeat") return feat.category === "Compétence";
+  if (slot === "generalFeat") return feat.category === "Général" || feat.category === "Compétence";
+  return feat.category === "Archétype" || cls.feats.includes(feat.id);
+}
+
+const FEAT_SLOTS: FeatSlot[] = ["ancestryFeat", "classFeat", "generalFeat", "skillFeat"];
+
+/** Feats the character has outside the slots of the levels gained. */
+const startingFeats = (d: Draft, ix: RulesIndex) => [d.ancestryFeat, d.classFeat, pick(ix.backgrounds, d.background)?.feat].filter((id) => !!id) as string[];
+
+/** Feats this slot cannot take: already chosen elsewhere, and not allowed twice. */
+export function takenFeats(d: Draft, ix: RulesIndex, level: number, slot: FeatSlot): Set<string> {
+  const taken = startingFeats(d, ix);
+  for (let l = 2; l <= d.level; l++) for (const s of FEAT_SLOTS) if (l !== level || s !== slot) taken.push(...[levelChoices(d, l)[s] ?? []].flat());
+  return new Set(taken.filter((id) => !ix.feats.get(id)?.repeatable));
+}
+
+function reconcileLevel(d: Draft, ix: RulesIndex, cls: ClassOption, gains: ClassLevel, ancestryFeats: Set<string>, taken: Set<string>): LevelChoices {
+  const { level } = gains;
+  const c = levelChoices(d, level);
+  const feat = (slot: FeatSlot) => {
+    const option = pick(ix.feats, c[slot]);
+    if (!option || !gains[slot] || !featFits(slot, option, level, cls, ancestryFeats) || (taken.has(option.id) && !option.repeatable)) return null;
+    taken.add(option.id);
+    return option.id;
+  };
+  return {
+    classFeat: feat("classFeat"),
+    ancestryFeat: feat("ancestryFeat"),
+    generalFeat: feat("generalFeat"),
+    skillFeat: feat("skillFeat"),
+    skillIncrease: keep(c.skillIncrease, gains.skillIncrease && increasable(d, ix, level).includes(c.skillIncrease ?? "")),
+    boosts: gains.boosts ? [...new Set(c.boosts)].slice(0, LEVEL_BOOSTS) : [],
+    save: gains.saveRank && c.save && saveOptions(d, gains, cls).includes(c.save) ? c.save : null,
+  };
+}
+
 const keep = (id: string | null, allowed: boolean) => (allowed ? id : null);
 
 /** Run after every change: a choice that no longer fits (another ancestry, another tradition…) is removed. */
@@ -110,7 +178,7 @@ export function reconcile(input: Draft, ix: RulesIndex): Draft {
   d.ancestry = keep(d.ancestry, ix.ancestries.has(d.ancestry ?? ""));
   const heritage = pick(ix.heritages, d.heritage);
   d.heritage = keep(d.heritage, !!d.ancestry && !!heritage && (heritage.ancestry ?? d.ancestry) === d.ancestry);
-  d.ancestryFeat = keep(d.ancestryFeat, ancestryFeatIds(d, ix).includes(d.ancestryFeat ?? ""));
+  d.ancestryFeat = keep(d.ancestryFeat, ancestryFeatIds(d, ix).includes(d.ancestryFeat ?? "") && ix.feats.get(d.ancestryFeat ?? "")?.level === 1);
   d.background = keep(d.background, ix.backgrounds.has(d.background ?? ""));
 
   const cls = pick(ix.classes, d.classId);
@@ -119,7 +187,7 @@ export function reconcile(input: Draft, ix: RulesIndex): Draft {
     (cls?.groups ?? []).map((g) => [g.id, (d.choices[g.id] ?? []).filter((id) => g.options.some((o) => o.id === id)).slice(0, g.pick)]),
   );
   const chosen = chosenOptions(d, cls);
-  d.classFeat = keep(d.classFeat, !!cls?.hasClassFeat && cls.feats.includes(d.classFeat ?? ""));
+  d.classFeat = keep(d.classFeat, !!cls?.hasClassFeat && cls.feats.includes(d.classFeat ?? "") && ix.feats.get(d.classFeat ?? "")?.level === 1);
   d.skillChoice = keep(d.skillChoice, !!cls?.skillChoice?.includes(d.skillChoice ?? ""));
   d.deity = keep(d.deity, ix.deities.has(d.deity ?? ""));
 
@@ -132,10 +200,17 @@ export function reconcile(input: Draft, ix: RulesIndex): Draft {
   const { granted } = skillPlan(d, ix);
   d.skills = [...new Set(d.skills)].filter((id) => ix.skills.has(id) && !granted.has(id));
 
+  // Level by level: each one depends on the choices kept before it. Levels above the current one wait untouched.
+  const openFeats = new Set(ancestryFeatIds(d, ix));
+  const taken = new Set(startingFeats(d, ix));
+  d.levels = { ...d.levels };
+  if (cls) for (const gains of cls.progress) if (gains.level <= d.level) d.levels[gains.level] = reconcileLevel(d, ix, cls, gains, openFeats, taken);
+  d.weaponGroup = groupRank(d, "simple") ? d.weaponGroup : null;
+
   d.tradition = cls?.casting ? (givenTradition(cls, chosen) ?? d.tradition) : null;
   const castable = (cantrip: boolean) => (id: string) => {
     const spell = ix.spells.get(id);
-    return !!spell && spell.cantrip === cantrip && !!d.tradition && spell.traditions.includes(d.tradition);
+    return !!spell && spell.cantrip === cantrip && (cantrip || spell.rank <= maxSpellRank(d.level)) && !!d.tradition && spell.traditions.includes(d.tradition);
   };
   d.cantrips = [...new Set(d.cantrips)].filter(castable(true)).slice(0, LIST_LIMITS.cantrips);
   d.spells = [...new Set(d.spells)].filter(castable(false)).slice(0, LIST_LIMITS.spells);

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { parseSlots } from "../src/lib/builder/attributes.ts";
 import { buildData } from "../src/lib/builder/build-data.ts";
-import { CHOICE_PROFICIENCIES, CLASS_CASTING, CLASS_GROUPS, CLASS_NOTES, SKILL_FIXES } from "../src/lib/builder/class-rules.ts";
+import { CHOICE_RANKS, CLASS_CASTING, CLASS_GROUPS, CLASS_NOTES, SKILL_FIXES } from "../src/lib/builder/class-rules.ts";
 import { emptyDraft, parseDraft } from "../src/lib/builder/draft.ts";
 import { grantedSkills, parseBulk, parseMetres, parsePrice, parseTradition } from "../src/lib/builder/parse.ts";
 import { createPdf, pdfFileName } from "../src/lib/builder/pdf.ts";
@@ -83,7 +83,7 @@ describe("builder data", () => {
         }
       }
     }
-    for (const id of Object.keys(CHOICE_PROFICIENCIES)) expect(chosen.has(id), id).toBe(true);
+    for (const id of Object.keys(CHOICE_RANKS)) expect(chosen.has(id), id).toBe(true);
   });
 
   it("gives every class its numbers", () => {

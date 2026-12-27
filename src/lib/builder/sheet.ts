@@ -1,17 +1,14 @@
 /** Computes the character sheet from the choices. The page and the PDF both draw this object. */
 import { ATTRIBUTE_NAMES, signed } from "./attributes.ts";
-import { CHOICE_PROFICIENCIES } from "./class-rules.ts";
-import { attributeModifiers, chosenOptions, pick, type RulesIndex, skillPlan } from "./rules.ts";
+import { classRanks, gainedLevels, increasedSkills, levelChoices, proficiency, type Ranks, spellSlots } from "./levels.ts";
+import { attributeModifiers, chosenOptions, pick, type RulesIndex, trainedSkills } from "./rules.ts";
 import { type Strike, strikes } from "./strikes.ts";
-import { ATTRIBUTES, type Attribute, type ClassChoice, type ClassOption, type Draft, type ItemOption, type RankValue, type Save } from "./types.ts";
+import { ATTRIBUTES, type Attribute, type Draft, type ItemOption, type RankValue, type Save } from "./types.ts";
 
 export const STARTING_MONEY = 1500;
-export const RANK_NAMES: Record<RankValue, string> = { 0: "Inexpérimenté", 1: "Qualifié", 2: "Expert" };
+export const RANK_NAMES: Record<RankValue, string> = { 0: "Inexpérimenté", 1: "Qualifié", 2: "Expert", 3: "Maître", 4: "Légendaire" };
 const SAVE_ATTRIBUTES: Record<Save, Attribute> = { fortitude: "con", reflex: "dex", will: "wis" };
 export const SAVE_NAMES: Record<Save, string> = { fortitude: "Vigueur", reflex: "Réflexes", will: "Volonté" };
-
-/** Proficiency bonus at level 1: nothing when untrained, level + 2 per rank otherwise. */
-export const proficiency = (rank: RankValue): number => (rank === 0 ? 0 : 1 + rank * 2);
 
 export interface Rated {
   name: string;
@@ -25,6 +22,8 @@ export interface SheetSkill extends Rated {
 }
 
 export interface Sheet {
+  level: number;
+  xp: number;
   name: string;
   player: string;
   concept: string;
@@ -54,7 +53,8 @@ export interface Sheet {
   strikes: Strike[];
   feats: { name: string; source: string }[];
   features: string[];
-  spells?: { tradition: string; mode: string; slots: number; cantrips: string[]; ranked: string[] };
+  /** One line per spell rank with slots or known spells. */
+  spells?: { tradition: string; mode: string; cantrips: string[]; ranks: { rank: number; slots: number; names: string[] }[] };
   equipment: { name: string; quantity: number }[];
   bulk: string;
   overloaded: boolean;
@@ -89,14 +89,13 @@ export function ownedItems(d: Draft, ix: RulesIndex): { item: ItemOption; quanti
 
 const spent = (owned: { item: ItemOption; quantity: number }[]) => owned.reduce((n, o) => n + o.item.price * o.quantity, 0);
 
-function armorClass(armor: ItemOption["armor"], cls: ClassOption | undefined, chosen: ClassChoice[], dex: number) {
+function armorClass(armor: ItemOption["armor"], d: Draft, ranks: Ranks, dex: number) {
   const category = armor?.category ?? "unarmored";
-  const granted = chosen.map((c) => CHOICE_PROFICIENCIES[c.id]?.defenses?.[category] ?? 0);
-  const rank = Math.max(cls?.defenses[category] ?? 0, ...granted) as RankValue;
+  const bonus = proficiency(ranks[category], d.level);
   const dexBonus = armor && armor.dexCap !== null ? Math.min(dex, armor.dexCap) : dex;
-  const item = armor?.ac ?? 0;
-  const detail = `10 ${signed(dexBonus)} Dex ${signed(proficiency(rank))} maîtrise${item ? ` ${signed(item)} armure` : ""}`;
-  return { ac: 10 + dexBonus + proficiency(rank) + item, detail, trained: rank > 0 };
+  const item = (armor?.ac ?? 0) + d.runes.armor;
+  const detail = `10 ${signed(dexBonus)} Dex ${signed(bonus)} maîtrise${item ? ` ${signed(item)} armure` : ""}`;
+  return { ac: 10 + dexBonus + bonus + item, detail };
 }
 
 function feats(d: Draft, ix: RulesIndex): Sheet["feats"] {
@@ -104,6 +103,10 @@ function feats(d: Draft, ix: RulesIndex): Sheet["feats"] {
     [d.ancestryFeat, "ascendance"],
     [pick(ix.backgrounds, d.background)?.feat, "historique"],
     [d.classFeat, "classe"],
+    ...Array.from({ length: d.level - 1 }, (_, i) => i + 2).flatMap((level): [string | null, string][] => {
+      const c = levelChoices(d, level);
+      return [c.ancestryFeat, c.classFeat, c.generalFeat, c.skillFeat].map((id) => [id, `niveau ${level}`]);
+    }),
     ...d.extraFeats.map((id): [string, string] => [id, "supplémentaire"]),
   ];
   return list.flatMap(([id, source]) => {
@@ -118,15 +121,16 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
   const cls = pick(ix.classes, d.classId);
   const chosen = chosenOptions(d, cls);
   const mods = attributeModifiers(d, ix);
+  const ranks = classRanks(d, cls, chosen);
   const rate = (name: string, rank: RankValue, attribute: Attribute, penalty = 0): Rated => ({
     name,
     rank,
-    total: mods[attribute] + proficiency(rank) + penalty,
+    total: mods[attribute] + proficiency(rank, d.level) + penalty,
   });
 
   const armor = pick(ix.items, d.armor)?.armor;
   const strongEnough = !armor || mods.str >= armor.strength;
-  const defense = armorClass(armor, cls, chosen, mods.dex);
+  const defense = armorClass(armor, d, ranks, mods.dex);
   const checkPenalty = (skill: string): number => {
     if (!armor || (armor.flexible && ["acrobaties", "athletisme"].includes(skill))) return 0;
     if (strongEnough && !(armor.noisy && skill === "discretion")) return 0;
@@ -135,18 +139,23 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
   // Enough Strength takes 1.5 m off the speed penalty.
   const speedPenalty = armor ? Math.min(0, armor.speedPenalty + (strongEnough ? 1.5 : 0)) : 0;
 
-  const saveRank = (save: Save): RankValue =>
-    Math.max(cls?.saves[save] ?? 0, ...chosen.map((c) => CHOICE_PROFICIENCIES[c.id]?.saves?.[save] ?? 0)) as RankValue;
-  const { granted } = skillPlan(d, ix);
+  const save = (s: Save): Rated => {
+    const rated = rate(SAVE_NAMES[s], ranks[s] as RankValue, SAVE_ATTRIBUTES[s]);
+    return { ...rated, total: rated.total + d.runes.resilient };
+  };
+  const skillRanks = increasedSkills(d, trainedSkills(d, ix));
+  if (ranks.crafting) skillRanks.set("artisanat", Math.max(ranks.crafting, skillRanks.get("artisanat") ?? 0) as RankValue);
   const shieldItem = pick(ix.items, d.shield);
   const owned = ownedItems(d, ix);
   const bulk = owned.reduce((n, o) => n + o.item.bulk * o.quantity, 0);
   const key = d.keyAttribute ? mods[d.keyAttribute] : null;
   const spellAttribute = cls?.spellAttribute ?? d.keyAttribute;
-  const spellMod = cls?.hasSpellDc && spellAttribute ? mods[spellAttribute] + proficiency(1) : null;
+  const spellMod = cls?.hasSpellDc && spellAttribute ? mods[spellAttribute] + proficiency(ranks.spellcasting, d.level) : null;
   const names = (ids: string[]) => ids.flatMap((id) => ix.spells.get(id)?.name ?? []);
 
   return {
+    level: d.level,
+    xp: d.xp,
     name: d.name.trim(),
     player: d.player.trim(),
     concept: d.concept.trim(),
@@ -161,38 +170,39 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
     classNotes: d.classNotes.trim(),
     deity: pick(ix.deities, d.deity)?.name,
     attributes: ATTRIBUTES.map((id) => ({ id, name: ATTRIBUTE_NAMES[id], mod: mods[id], key: d.keyAttribute === id })),
-    hp: ancestry && cls ? ancestry.hp + cls.hp + mods.con : null,
+    hp: ancestry && cls ? ancestry.hp + (cls.hp + mods.con) * d.level : null,
     ac: defense.ac,
     acDetail: defense.detail,
     shield: shieldItem?.shield && { name: shieldItem.name, ...shieldItem.shield },
     speed: ancestry ? Math.max(1.5, ancestry.speed + speedPenalty) : null,
     size: ancestry?.size,
     senses: ancestry?.senses,
-    perception: cls ? rate("Perception", cls.perception, "wis") : null,
-    saves: (Object.keys(SAVE_NAMES) as Save[]).map((s) => rate(SAVE_NAMES[s], saveRank(s), SAVE_ATTRIBUTES[s])),
-    classDc: cls?.hasClassDc && key !== null ? 10 + key + proficiency(1) : null,
+    perception: cls ? rate("Perception", ranks.perception as RankValue, "wis") : null,
+    saves: (Object.keys(SAVE_NAMES) as Save[]).map(save),
+    classDc: cls?.hasClassDc && key !== null ? 10 + key + proficiency(ranks.classDc, d.level) : null,
     spellAttack: spellMod,
     spellDc: spellMod === null ? null : 10 + spellMod,
     skills: [...ix.skills.values()].map((s) => {
-      const rank: RankValue = granted.has(s.id) || d.skills.includes(s.id) ? 1 : 0;
+      const rank = skillRanks.get(s.id) ?? 0;
       const physical = s.attribute === "str" || s.attribute === "dex";
       return { id: s.id, attribute: s.attribute, ...rate(s.name, rank, s.attribute, physical ? checkPenalty(s.id) : 0) };
     }),
     lores: [...(background?.lore ? [background.lore] : []), ...d.lores.map((l) => l.trim()).filter(Boolean)].map((l) => rate(l, 1, "int")),
-    strikes: strikes(d, ix, mods, cls, chosen),
+    strikes: strikes(d, ix, mods, cls, chosen, ranks),
     feats: feats(d, ix),
-    features: (cls?.features ?? []).map((f) => f.name),
+    features: [...(cls?.features ?? []), ...gainedLevels(cls, d).flatMap((l) => l.features)].map((f) => f.name),
     spells: cls?.casting && {
       tradition: d.tradition ?? "",
       mode: cls.casting.mode === "prepared" ? "préparés" : "spontanés",
-      slots: cls.casting.slots,
       cantrips: names(d.cantrips),
-      ranked: names(d.spells),
+      ranks: spellSlots(cls.casting, d.level)
+        .map((slots, i) => ({ rank: i + 1, slots, names: names(d.spells.filter((id) => ix.spells.get(id)?.rank === i + 1)) }))
+        .filter((r) => r.slots || r.names.length),
     },
     equipment: owned.map((o) => ({ name: o.item.name, quantity: o.quantity })),
     bulk: `${Math.floor(bulk / 10)}${bulk % 10 ? ` + ${bulk % 10} L` : ""} / ${5 + mods.str}`,
     overloaded: Math.floor(bulk / 10) > 5 + mods.str,
-    money: STARTING_MONEY - spent(owned),
+    money: STARTING_MONEY + d.earned * 100 - spent(owned),
     languages: d.languages.trim(),
     appearance: d.appearance.trim(),
     notes: d.notes.trim(),

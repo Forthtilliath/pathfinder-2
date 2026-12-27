@@ -26,5 +26,12 @@ export function option(e: Entry, excerptLength = 170): Option {
   };
 }
 
-const levelOne = (ids: string[]): string[] => ids.filter((id) => findEntry("feats", id)?.level === 1);
-export const relatedFeats = (e: Entry): string[] => levelOne(e.related.filter((r) => r.collection === "feats").flatMap((r) => r.ids));
+/** Feats linked to an entry: those of level 1, or those above. */
+export const relatedFeats = (e: Entry, above = false): string[] =>
+  e.related
+    .filter((r) => r.collection === "feats")
+    .flatMap((r) => r.ids)
+    .filter((id) => {
+      const level = findEntry("feats", id)?.level ?? 0;
+      return above ? level > 1 : level === 1;
+    });
