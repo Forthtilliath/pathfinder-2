@@ -11,13 +11,13 @@ const WIDTH = RIGHT - LEFT;
 const BOTTOM = PAGE.height - PAGE.margin - 14;
 const GAP = 14;
 
-export const pdfFileName = (sheet: Sheet): string => `${slugify(sheet.name) || "personnage"}-niveau-1.pdf`;
+export const pdfFileName = (sheet: Sheet): string => `${slugify(sheet.name) || "personnage"}-niveau-${sheet.level}.pdf`;
 
 const orBlank = (n: number | null): string => (n === null ? "" : String(n));
 
 function header(c: Canvas, s: Sheet): number {
   c.text(s.name || "Personnage sans nom", LEFT, 56, { size: 24, font: "title", color: COLORS.accent, maxWidth: WIDTH - 90 });
-  c.text("Niveau 1", RIGHT, 56, { size: 13, font: "title", align: "right" });
+  c.text(`Niveau ${s.level}`, RIGHT, 56, { size: 13, font: "title", align: "right" });
   if (s.concept) c.text(s.concept, LEFT, 70, { size: 9.5, color: COLORS.muted, maxWidth: WIDTH });
   c.line(LEFT, 77, RIGHT, COLORS.accent, 1.4);
   const fields: [string, string | undefined][] = [
@@ -62,16 +62,18 @@ function boxes(c: Canvas, list: Box[], y: number, height: number) {
 /** Returns where the table ends. */
 function skillTable(c: Canvas, s: Sheet, x: number, top: number, width: number): number {
   c.heading("Compétences", x, top, width);
+  // Master and legendary ranks only exist from level 7.
+  const pips = s.level < 7 ? 2 : 4;
   let y = top + 26;
   for (const skill of [...s.skills, ...s.lores.map((l) => ({ ...l, attribute: "int" as const }))]) {
-    c.pips(x + 3, y - 5.5, skill.rank);
-    c.text(skill.name, x + 21, y, { font: skill.rank ? "bold" : "regular", maxWidth: width - 76 });
+    c.pips(x + 3, y - 5.5, skill.rank, pips);
+    c.text(skill.name, x + 7 + pips * 7, y, { font: skill.rank ? "bold" : "regular", maxWidth: width - 62 - pips * 7 });
     c.text(ATTRIBUTE_SHORT[skill.attribute], x + width - 32, y, { size: 7.5, color: COLORS.muted, align: "right" });
     c.text(signed(skill.total), x + width - 5, y, { size: 10, font: "bold", align: "right" });
     c.line(x, y + 3.5, x + width);
     y += 14.4;
   }
-  c.text("Un carré plein : qualifié. Deux : expert.", x + 3, y + 1, { size: 7, color: COLORS.muted });
+  c.text(pips === 2 ? "Un carré plein : qualifié. Deux : expert." : "Carrés pleins : qualifié, expert, maître, légendaire.", x + 3, y + 1, { size: 7, color: COLORS.muted });
   return y + 1;
 }
 
@@ -106,11 +108,13 @@ function blocks(s: Sheet): Block[] {
       ? {
           title: `Sorts ${s.spells.mode}`,
           lines: [
-            { text: `Tradition : ${s.spells.tradition.toLowerCase()}`, right: `${s.spells.slots} de rang 1 par jour` },
+            { text: `Tradition : ${s.spells.tradition.toLowerCase()}` },
             { text: "Tours de magie", bold: true },
             { text: s.spells.cantrips.join(", ") || " " },
-            { text: "Rang 1", bold: true },
-            { text: s.spells.ranked.join(", ") || " " },
+            ...s.spells.ranks.flatMap((r) => [
+              { text: `Rang ${r.rank}`, bold: true, right: r.slots ? `${r.slots} par jour` : undefined },
+              { text: r.names.join(", ") || " " },
+            ]),
           ],
         }
       : null,

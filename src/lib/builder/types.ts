@@ -1,11 +1,11 @@
 /** Types of the character builder: rules data (built at compile time) and the player's choices. */
-import type { ActionCost, Rarity } from "../types";
+import type { ActionCost, RankKey, Rarity } from "../types";
 
 export const ATTRIBUTES = ["str", "dex", "con", "int", "wis", "cha"] as const;
 export type Attribute = (typeof ATTRIBUTES)[number];
 
-/** 0 untrained, 1 trained, 2 expert (nothing higher at level 1). */
-export type RankValue = 0 | 1 | 2;
+/** 0 untrained, 1 trained, 2 expert, 3 master, 4 legendary. */
+export type RankValue = 0 | 1 | 2 | 3 | 4;
 
 export const TRADITIONS = ["Arcanique", "Divine", "Occulte", "Primordial"] as const;
 export type Tradition = (typeof TRADITIONS)[number];
@@ -78,12 +78,29 @@ export interface Casting {
   slots: number;
   cantrips: number;
   spells: number;
+  /** Magus and summoner: slots for their two highest ranks only. */
+  bounded?: true;
   note?: string;
 }
 
 export type WeaponCategory = "unarmed" | "simple" | "martial" | "advanced";
 export type ArmorCategory = "unarmored" | "light" | "medium" | "heavy";
 export type Save = "fortitude" | "reflex" | "will";
+
+/** What a class gives at one level above 1. */
+export interface ClassLevel {
+  level: number;
+  features: { name: string; path?: string }[];
+  classFeat: boolean;
+  ancestryFeat: boolean;
+  skillFeat: boolean;
+  generalFeat: boolean;
+  skillIncrease: boolean;
+  boosts: boolean;
+  /** Monk: rank given to a save of the player's choice. */
+  saveRank?: RankValue;
+  ranks: Partial<Record<RankKey, number>>;
+}
 
 export interface ClassOption extends Option {
   hp: number;
@@ -106,17 +123,23 @@ export interface ClassOption extends Option {
   features: { name: string; path?: string }[];
   groups: ChoiceGroup[];
   hasClassFeat: boolean;
+  /** Class feats of every level loaded. */
   feats: string[];
+  progress: ClassLevel[];
 }
 
 export interface FeatOption extends Option {
+  level: number;
   category: string;
   cost?: ActionCost;
   prerequisites?: string;
+  /** Its text allows taking it more than once. */
+  repeatable?: true;
 }
 
 export interface SpellOption extends Option {
   cantrip: boolean;
+  rank: number;
   traditions: Tradition[];
   cost?: ActionCost;
 }
@@ -172,6 +195,30 @@ export interface BuilderData {
   skills: SkillDef[];
 }
 
+/** Feats and spells above level 1, fetched once a character reaches level 2. */
+export interface LevelData {
+  feats: FeatOption[];
+  spells: SpellOption[];
+  /** Feat ids by class, ancestry and heritage. */
+  classFeats: Record<string, string[]>;
+  ancestryFeats: Record<string, string[]>;
+  heritageFeats: Record<string, string[]>;
+}
+
+/** The choices made when gaining one level. */
+export interface LevelChoices {
+  classFeat: string | null;
+  ancestryFeat: string | null;
+  skillFeat: string | null;
+  generalFeat: string | null;
+  skillIncrease: string | null;
+  boosts: Attribute[];
+  save: Save | null;
+}
+
+export const RUNES = ["attack", "striking", "armor", "resilient"] as const;
+export type Rune = (typeof RUNES)[number];
+
 /** The player's choices. Everything else is computed from them. */
 export interface Draft {
   version: 1;
@@ -206,6 +253,17 @@ export interface Draft {
   weapons: string[];
   gear: { id: string; quantity: number }[];
   extraFeats: string[];
+  level: number;
+  /** Experience since the last level, below 1,000. */
+  xp: number;
+  /** Choices by level, from 2. */
+  levels: Record<string, LevelChoices>;
+  /** Fighter: the weapon group they master. */
+  weaponGroup: string | null;
+  /** Fundamental runes, from 0 to 3. */
+  runes: Record<Rune, number>;
+  /** Money won in play, in gold pieces. */
+  earned: number;
   languages: string;
   appearance: string;
   notes: string;

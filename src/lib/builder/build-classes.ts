@@ -8,12 +8,13 @@ import {
   DEITY_CLASSES,
   type GroupRule,
   KEY_ATTRIBUTE_FIXES,
+  SAVE_PATHS,
   SKILL_FIXES,
   SPELL_ATTRIBUTES,
 } from "./class-rules.ts";
 import { fact, factHtml, option, relatedFeats } from "./entry-options.ts";
 import { grantedSkills, linkedSkills, parseKeyAttribute, parseRank, parseTradition, rankMap, stripTags } from "./parse.ts";
-import type { ChoiceGroup, ClassOption, SkillDef } from "./types.ts";
+import type { ChoiceGroup, ClassLevel, ClassOption, SkillDef } from "./types.ts";
 
 function choiceGroup(rule: GroupRule, classId: string, features: Entry[], containers: Set<string>, skillNames: Map<string, string>): ChoiceGroup {
   const options = rule.options.flatMap((pattern) => {
@@ -35,6 +36,30 @@ function choiceGroup(rule: GroupRule, classId: string, features: Entry[], contai
       };
     }),
   };
+}
+
+/** The class table above level 1. Its generic steps are told apart by their link or label. */
+function classLevels(e: Entry): ClassLevel[] {
+  return (e.progression ?? [])
+    .filter((p) => p.level > 1)
+    .map(({ level, items }) => {
+      const gives = (key: string) => items.some((i) => i.href === key || i.label === key);
+      const features = items.filter((i) => i.preview);
+      const ranks: ClassLevel["ranks"] = {};
+      for (const f of features) for (const [key, rank] of Object.entries(f.ranks ?? {}) as [keyof typeof ranks, number][]) ranks[key] = Math.max(ranks[key] ?? 0, rank);
+      return {
+        level,
+        features: features.map((f) => ({ name: f.label, path: f.preview })),
+        classFeat: gives("#dons-de-classe"),
+        ancestryFeat: gives("/dons-ancestraux/"),
+        skillFeat: gives("/dons-de-competence/"),
+        generalFeat: gives("/dons-generaux/"),
+        skillIncrease: gives("Amélioration de compétence"),
+        boosts: gives("Primes d'attributs"),
+        saveRank: SAVE_PATHS[e.id]?.[level],
+        ranks,
+      };
+    });
 }
 
 export function buildClasses(skills: SkillDef[]): ClassOption[] {
@@ -82,6 +107,7 @@ export function buildClasses(skills: SkillDef[]): ClassOption[] {
       groups: (CLASS_GROUPS[e.id] ?? []).map((rule) => choiceGroup(rule, e.id, features, containers, skillNames)),
       hasClassFeat: first.some((i) => i.href === "#dons-de-classe"),
       feats: relatedFeats(e),
+      progress: classLevels(e),
       meta: `${fact(e, "Caractéristique principale") ?? "Intelligence ou Charisme"} · ${hp} PV`,
     };
   });
