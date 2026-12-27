@@ -114,6 +114,11 @@ export function skillPlan(d: Draft, ix: RulesIndex): SkillPlan {
 export const givenTradition = (cls: ClassOption | undefined, chosen: ClassChoice[]): Tradition | undefined =>
   cls?.casting ? (cls.casting.tradition ?? chosen.find((c) => c.tradition)?.tradition) : undefined;
 
+/** Spells the class choices give at this level, rank 0 for cantrips. */
+export const givenSpells = (d: Draft, chosen: ClassChoice[], rank: number): string[] => [
+  ...new Set(chosen.flatMap((c) => c.spells ?? []).flatMap((s) => (s.rank === rank && rank <= maxSpellRank(d.level) ? [s.name] : []))),
+];
+
 export const ancestryFeatIds = (d: Draft, ix: RulesIndex): string[] => [
   ...new Set([...(pick(ix.ancestries, d.ancestry)?.feats ?? []), ...(pick(ix.heritages, d.heritage)?.feats ?? [])]),
 ];
@@ -140,8 +145,26 @@ export function featFits(slot: FeatSlot, feat: FeatOption | undefined, level: nu
 
 const FEAT_SLOTS: FeatSlot[] = ["ancestryFeat", "classFeat", "generalFeat", "skillFeat"];
 
+/** Feats given by the heritage and the class, with where they come from. */
+export function givenFeats(d: Draft, ix: RulesIndex): { id: string; name: string; source: string }[] {
+  const found = new Map<string, { id: string; name: string; source: string }>();
+  for (const from of giftSources(d, ix)) for (const f of from.gifts?.feats ?? []) if (f.level <= d.level && !found.has(f.id)) found.set(f.id, { id: f.id, name: f.name, source: from.name });
+  return [...found.values()];
+}
+
+/** Choices that let the player pick a feat on top of the normal ones. */
+export const openFeats = (d: Draft, ix: RulesIndex): { count: number; source: string }[] => giftSources(d, ix).flatMap((s) => (s.gifts?.open ? [{ count: s.gifts.open, source: s.name }] : []));
+
+const giftSources = (d: Draft, ix: RulesIndex) => {
+  const cls = pick(ix.classes, d.classId);
+  return [pick(ix.heritages, d.heritage), cls, ...chosenOptions(d, cls)].filter((s) => !!s);
+};
+
+/** Feats the player may add beyond those of the levels. */
+export const extraFeatLimit = (d: Draft, ix: RulesIndex): number => openFeats(d, ix).reduce((n, o) => n + o.count, 0) + (d.bonusFeats ?? 0);
+
 /** Feats the character has outside the slots of the levels gained. */
-const startingFeats = (d: Draft, ix: RulesIndex) => [d.ancestryFeat, d.classFeat, pick(ix.backgrounds, d.background)?.feat].filter((id) => !!id) as string[];
+const startingFeats = (d: Draft, ix: RulesIndex) => [d.ancestryFeat, d.classFeat, pick(ix.backgrounds, d.background)?.feat, ...givenFeats(d, ix).map((f) => f.id)].filter((id) => !!id) as string[];
 
 /** Feats this slot cannot take: already chosen elsewhere, and not allowed twice. */
 export function takenFeats(d: Draft, ix: RulesIndex, level: number, slot: FeatSlot): Set<string> {
@@ -215,12 +238,14 @@ export function reconcile(input: Draft, ix: RulesIndex): Draft {
   d.cantrips = [...new Set(d.cantrips)].filter(castable(true)).slice(0, LIST_LIMITS.cantrips);
   d.spells = [...new Set(d.spells)].filter(castable(false)).slice(0, LIST_LIMITS.spells);
 
+  d.extraSpells = cls?.casting ? [...new Set(d.extraSpells)].filter((id) => (ix.spells.get(id)?.rank ?? 99) <= maxSpellRank(d.level)).slice(0, LIST_LIMITS.extraSpells) : [];
+
   const isKind = (id: string | null, kind: string) => pick(ix.items, id)?.kind === kind;
   d.armor = keep(d.armor, isKind(d.armor, "armor"));
   d.shield = keep(d.shield, isKind(d.shield, "shield"));
   d.weapons = [...new Set(d.weapons)].filter((id) => isKind(id, "weapon")).slice(0, LIST_LIMITS.weapons);
   d.gear = d.gear.filter((g) => isKind(g.id, "gear") && g.quantity > 0).slice(0, LIST_LIMITS.gear);
-  d.extraFeats = [...new Set(d.extraFeats)].filter((id) => ix.feats.has(id)).slice(0, LIST_LIMITS.extraFeats);
+  d.extraFeats = [...new Set(d.extraFeats)].filter((id) => ix.feats.has(id) && (!taken.has(id) || ix.feats.get(id)?.repeatable)).slice(0, LIST_LIMITS.extraFeats);
   return d;
 }
 

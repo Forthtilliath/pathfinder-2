@@ -1,10 +1,10 @@
 /** The steps of the builder and what is still missing in each. */
-import { FREE_BOOSTS, chosenOptions, givenTradition, pick, type RulesIndex, skillPlan } from "./rules.ts";
+import { FREE_BOOSTS, chosenOptions, extraFeatLimit, givenTradition, pick, type RulesIndex, skillPlan } from "./rules.ts";
 import { gainedLevels, groupRank, LEVEL_BOOSTS, levelChoices, spellsToPick } from "./levels.ts";
 import { formatMoney, ownedItems, STARTING_MONEY } from "./sheet.ts";
 import type { Draft } from "./types.ts";
 
-export type StepId = "concept" | "ancestry" | "background" | "class" | "attributes" | "skills" | "levels" | "spells" | "equipment" | "finish";
+export type StepId = "concept" | "ancestry" | "background" | "class" | "attributes" | "skills" | "levels" | "spells" | "equipment" | "extras" | "details" | "finish";
 
 export interface StepDef {
   id: StepId;
@@ -23,7 +23,9 @@ const STEPS: StepDef[] = [
   { id: "levels", label: "Niveaux", title: "Choisissez les améliorations", intro: "Chaque niveau gagné ouvre de nouveaux choix. Le reste (points de vie, maîtrises, aptitudes) se met à jour tout seul." },
   { id: "spells", label: "Sorts", title: "Choisissez les sorts", intro: "Les tours de magie se lancent à volonté, les sorts de rang 1 un nombre limité de fois par jour." },
   { id: "equipment", label: "Équipement", title: "Achetez l'équipement", intro: "Vous commencez avec 15 pièces d'or. Prenez une arme, une armure si votre classe s'en sert, puis le reste." },
-  { id: "finish", label: "Finitions", title: "Dernières touches", intro: "Complétez ce que vous voulez, vérifiez la feuille, puis téléchargez-la." },
+  { id: "extras", label: "Dons en plus", title: "Vérifiez les dons en plus", intro: "Certains choix offrent un don de plus. Ceux que le site connaît sont déjà là : il reste à confirmer le compte." },
+  { id: "details", label: "Détails", title: "Donnez-lui vie", intro: "Ses langues, sa foi, son allure. Seules les langues sont attendues, le reste est libre." },
+  { id: "finish", label: "Bilan", title: "Votre personnage", intro: "Tout ce qui est fait, et ce qui manque encore. Vous pouvez revenir à n'importe quelle étape." },
 ];
 
 /** The spells step only exists for spellcasting classes, the levels one from level 2. */
@@ -95,10 +97,11 @@ function spellIssues(d: Draft, ix: RulesIndex): string[] {
   if (!cls?.casting) return [];
   if (!d.tradition) return [givenTradition(cls, chosenOptions(d, cls)) ? "" : "Indiquez votre tradition magique."].filter(Boolean);
   const cantrips = cls.casting.cantrips - d.cantrips.length;
-  const spells = spellsToPick(cls.casting, d.level).reduce((a, b) => a + b, 0) - d.spells.length;
+  const left = spellsToPick(cls.casting, d.level).map((n, i) => n - d.spells.filter((id) => ix.spells.get(id)?.rank === i + 1).length);
   return [
     ...(cantrips > 0 ? [`Choisissez encore ${count(cantrips, "tour de magie", "tours de magie")}.`] : []),
-    ...(spells > 0 ? [`Choisissez encore ${count(spells, "sort")}${d.level < 3 ? " de rang 1" : ""}.`] : []),
+    ...(cantrips < 0 ? [`Retirez ${count(-cantrips, "tour de magie", "tours de magie")}.`] : []),
+    ...left.flatMap((n, i) => (n > 0 ? [`Choisissez encore ${count(n, "sort")} de rang ${i + 1}.`] : n < 0 ? [`Retirez ${count(-n, "sort")} de rang ${i + 1}.`] : [])),
   ];
 }
 
@@ -108,6 +111,19 @@ function equipmentIssues(d: Draft, ix: RulesIndex): string[] {
   const over = owned.reduce((n, o) => n + o.item.price * o.quantity, 0) - STARTING_MONEY - d.earned * 100;
   return over > 0 ? [`Vous dépassez votre budget de ${formatMoney(over)}.`] : [];
 }
+
+function extraIssues(d: Draft, ix: RulesIndex): string[] {
+  const left = extraFeatLimit(d, ix) - d.extraFeats.length;
+  return [
+    ...(d.bonusFeats === null ? ["Indiquez combien de dons votre MJ vous accorde, ou « Aucun »."] : []),
+    ...(left > 0 ? [`Choisissez encore ${count(left, "don")}.`] : []),
+    ...(left < 0 ? [`Retirez ${count(-left, "don")}, ou augmentez le nombre accordé.`] : []),
+  ];
+}
+
+/** Every step but the last, with what it still needs. */
+export const progress = (d: Draft, ix: RulesIndex): { step: StepDef; missing: string[] }[] =>
+  visibleSteps(d, ix).flatMap((step) => (step.id === "finish" ? [] : [{ step, missing: stepIssues(step.id, d, ix) }]));
 
 /** Missing choices of a step, as sentences; empty when it is done. */
 export function stepIssues(step: StepId, d: Draft, ix: RulesIndex): string[] {
@@ -134,7 +150,13 @@ export function stepIssues(step: StepId, d: Draft, ix: RulesIndex): string[] {
       return spellIssues(d, ix);
     case "equipment":
       return equipmentIssues(d, ix);
-    case "finish":
-      return [];
+    case "extras":
+      return extraIssues(d, ix);
+    case "details":
+      return d.languages.trim() ? [] : ["Notez au moins une langue."];
+    case "finish": {
+      const open = progress(d, ix).filter((p) => p.missing.length).length;
+      return open ? [`Il reste ${count(open, "étape")} à terminer.`] : [];
+    }
   }
 }

@@ -2,6 +2,7 @@
  * Build-time only: turns the imported entries into the compact data file of the
  * character builder (level 1 options and the numbers they carry).
  */
+import { gifts } from "./gifts.ts";
 import { entries, plainText, traitName } from "../data.ts";
 import { normalize } from "../normalize.ts";
 import type { Entry } from "../types.ts";
@@ -55,7 +56,7 @@ export function heritages(ancestryOptions: AncestryOption[], above = false): Her
     const name = normalize(e.name.value);
     const borrowed = ancestryOptions.find((a) => a.id === HERITAGE_ANCESTRIES[e.id])?.feats ?? [];
     const own = ancestry ? [] : loose.filter((f) => f.traits.includes(e.id) || f.text.includes(name)).map((f) => f.id);
-    return { ...option(e, 230), ancestry, feats: [...new Set([...own, ...borrowed])], ...(!ancestry && { meta: "Héritage polyvalent" }) };
+    return { ...option(e, 230), ...gifts([e]), ancestry, feats: [...new Set([...own, ...borrowed])], ...(!ancestry && { meta: "Héritage polyvalent" }) };
   });
 }
 

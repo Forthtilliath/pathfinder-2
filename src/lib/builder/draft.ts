@@ -4,8 +4,10 @@
  */
 import { ATTRIBUTES, RUNES, TRADITIONS, type Attribute, type Draft, type LevelChoices, type Tradition } from "./types.ts";
 
-/** Fields added with the levels: a draft saved before them is a level 1 character. */
-const firstLevel = (): Pick<Draft, "level" | "xp" | "levels" | "weaponGroup" | "runes" | "earned"> => ({
+/** Fields added after the first version: a draft saved before them is a level 1 character. */
+const addedFields = (): Pick<Draft, "bonusFeats" | "extraSpells" | "level" | "xp" | "levels" | "weaponGroup" | "runes" | "earned"> => ({
+  bonusFeats: null,
+  extraSpells: [],
   level: 1,
   xp: 0,
   levels: {},
@@ -44,7 +46,7 @@ export const emptyDraft = (): Draft => ({
   weapons: [],
   gear: [],
   extraFeats: [],
-  ...firstLevel(),
+  ...addedFields(),
   languages: "",
   appearance: "",
   notes: "",
@@ -53,9 +55,10 @@ export const emptyDraft = (): Draft => ({
 /** Longest text accepted per field, also set as `maxlength` on the inputs. */
 export const TEXT_LIMITS = { name: 60, player: 60, concept: 120, classNotes: 300, languages: 200, appearance: 600, notes: 1200, lore: 40 } as const;
 export const MAX_QUANTITY = 99;
+export const MAX_BONUS_FEATS = 10;
 export const MAX_EARNED = 1_000_000;
 /** Longest lists accepted. */
-export const LIST_LIMITS = { skills: 30, lores: 10, cantrips: 40, spells: 120, weapons: 40, gear: 100, extraFeats: 20 } as const;
+export const LIST_LIMITS = { skills: 30, lores: 10, cantrips: 40, spells: 120, weapons: 40, gear: 100, extraFeats: 20, extraSpells: 40 } as const;
 
 type Check<T> = (v: unknown) => v is T;
 
@@ -121,6 +124,8 @@ const SHAPE: { [K in keyof Draft]: Check<Draft[K]> } = {
   weapons: list(isId, LIST_LIMITS.weapons),
   gear: list(isGear, LIST_LIMITS.gear),
   extraFeats: list(isId, LIST_LIMITS.extraFeats),
+  bonusFeats: nullable((v): v is number => integer(0, MAX_BONUS_FEATS)(v)),
+  extraSpells: list(isId, LIST_LIMITS.extraSpells),
   level: integer(1, 20),
   xp: integer(0, 999),
   levels: isLevels,
@@ -135,7 +140,7 @@ const SHAPE: { [K in keyof Draft]: Check<Draft[K]> } = {
 /** The draft, with unknown keys removed, or null when any field is missing or invalid. */
 export function parseDraft(input: unknown): Draft | null {
   if (!isRecord(input)) return null;
-  const value: Record<string, unknown> = { ...firstLevel(), ...input };
+  const value: Record<string, unknown> = { ...addedFields(), ...input };
   const keys = Object.keys(SHAPE) as (keyof Draft)[];
   if (!keys.every((k) => SHAPE[k](value[k]))) return null;
   const draft = Object.fromEntries(keys.map((k) => [k, value[k]])) as unknown as Draft;
