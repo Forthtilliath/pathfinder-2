@@ -56,12 +56,14 @@ const round = (n: number) => Math.round(n * 10) / 10;
 async function parse(file: string): Promise<BookText> {
   // Loaded lazily: only an import with the PDFs present needs pdf.js.
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const doc = await getDocument({
+  const task = getDocument({
     data: new Uint8Array(readFileSync(file)),
     disableFontFace: true,
-    isEvalSupported: false,
+    // Without it, pdf.js 5+ hides the real font names the importer relies on.
+    fontExtraProperties: true,
     verbosity: 0,
-  }).promise;
+  });
+  const doc = await task.promise;
   const pages: Fragment[][] = [];
   let watermarks = 0;
   for (let n = 1; n <= doc.numPages; n++) {
@@ -102,7 +104,7 @@ async function parse(file: string): Promise<BookText> {
     }
   };
   await walk(await doc.getOutline(), 0);
-  await doc.destroy();
+  await task.destroy();
   return { pages, bookmarks, watermarks };
 }
 
