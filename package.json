@@ -24,11 +24,11 @@
   },
   "dependencies": {
     "@astrojs/preact": "^6.1.7",
-    "@fontsource/alegreya": "^5.3.1",
-    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/alegreya": "^6.0.1",
+    "@fontsource/alegreya-sans": "^6.0.1",
     "astro": "^7.5.3",
     "pdf-lib": "^1.17.1",
-    "preact": "^10.29.8"
+    "preact": "^11.3.0"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -41,11 +41,11 @@
     "@types/sanitize-html": "^2.16.2",
     "eslint": "^10.17.0",
     "eslint-plugin-astro": "^3.2.3",
-    "globals": "^16.5.0",
+    "globals": "^17.15.1",
     "pagefind": "^1.6.0",
-    "pdfjs-dist": "^4.10.38",
+    "pdfjs-dist": "^6.5.438",
     "prettier": "^3.10.3",
-    "prettier-plugin-astro": "^0.14.1",
+    "prettier-plugin-astro": "^1.1.2",
     "sanitize-html": "^2.19.0",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.4",
@@ -55,6 +55,10 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
-    "minimatch": "^11.0.5"
+    "minimatch": "^11.0.5",
+    "css-what": "^8.1.0",
+    "css-select": "^7.0.0",
+    "domutils": "^4.1.2",
+    "node-html-parser": "^9.0.23"
   }
 }
