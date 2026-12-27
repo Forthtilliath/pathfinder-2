@@ -13,6 +13,8 @@ import {
   SPELL_ATTRIBUTES,
 } from "./class-rules.ts";
 import { fact, factHtml, option, relatedFeats } from "./entry-options.ts";
+import { gifts } from "./gifts.ts";
+import { grantedSpells } from "./granted-spells.ts";
 import { grantedSkills, linkedSkills, parseKeyAttribute, parseRank, parseTradition, rankMap, stripTags } from "./parse.ts";
 import type { ChoiceGroup, ClassLevel, ClassOption, SkillDef } from "./types.ts";
 
@@ -28,11 +30,14 @@ function choiceGroup(rule: GroupRule, classId: string, features: Entry[], contai
     pick: rule.pick ?? 1,
     options: options.map((e) => {
       const text = stripTags(e.description.value);
+      const spells = CLASS_CASTING[classId] ? grantedSpells(e.description.value) : [];
       return {
         ...option(e, 200),
         ...grantedSkills(text, skillNames),
+        ...gifts([e]),
         ...parseKeyAttribute(text),
         ...(CLASS_CASTING[classId]?.tradition === null && { tradition: parseTradition(text) }),
+        ...(spells.length > 0 && { spells }),
       };
     }),
   };
@@ -76,8 +81,10 @@ export function buildClasses(skills: SkillDef[]): ClassOption[] {
     // "Ordre druidique" itself is a feature of the class, not one of the orders.
     const containers = new Set(first.flatMap((i) => i.href?.match(/^\/aptitudes\/(.+)\/$/)?.[1] ?? []));
     const hp = parseInt(fact(e, "Points de vie") ?? "0", 10);
+    const own = first.flatMap((i) => features.find((f) => i.href === `/aptitudes/${f.id}/`) ?? []);
     return {
       ...option(e),
+      ...gifts([e, ...own]),
       hp,
       keyAttributes,
       perception: parseRank(fact(e, "Perception")),

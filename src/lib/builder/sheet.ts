@@ -1,7 +1,7 @@
 /** Computes the character sheet from the choices. The page and the PDF both draw this object. */
 import { ATTRIBUTE_NAMES, signed } from "./attributes.ts";
 import { classRanks, gainedLevels, increasedSkills, levelChoices, proficiency, type Ranks, spellSlots } from "./levels.ts";
-import { attributeModifiers, chosenOptions, pick, type RulesIndex, trainedSkills } from "./rules.ts";
+import { attributeModifiers, chosenOptions, givenFeats, givenSpells, pick, type RulesIndex, trainedSkills } from "./rules.ts";
 import { type Strike, strikes } from "./strikes.ts";
 import { ATTRIBUTES, type Attribute, type Draft, type ItemOption, type RankValue, type Save } from "./types.ts";
 
@@ -53,8 +53,8 @@ export interface Sheet {
   strikes: Strike[];
   feats: { name: string; source: string }[];
   features: string[];
-  /** One line per spell rank with slots or known spells. */
-  spells?: { tradition: string; mode: string; cantrips: string[]; ranks: { rank: number; slots: number; names: string[] }[] };
+  /** One line per spell rank with slots or known spells. given: by a class choice, a feat or a heritage. */
+  spells?: { tradition: string; mode: string; cantrips: string[]; givenCantrips: string[]; ranks: { rank: number; slots: number; names: string[]; given: string[] }[] };
   equipment: { name: string; quantity: number }[];
   bulk: string;
   overloaded: boolean;
@@ -107,12 +107,14 @@ function feats(d: Draft, ix: RulesIndex): Sheet["feats"] {
       const c = levelChoices(d, level);
       return [c.ancestryFeat, c.classFeat, c.generalFeat, c.skillFeat].map((id) => [id, `niveau ${level}`]);
     }),
-    ...d.extraFeats.map((id): [string, string] => [id, "supplémentaire"]),
+    ...d.extraFeats.map((id): [string, string] => [id, "en plus"]),
   ];
-  return list.flatMap(([id, source]) => {
+  const picked = list.flatMap(([id, source]) => {
     const feat = pick(ix.feats, id ?? null);
-    return feat ? [{ name: feat.name, source }] : [];
+    return feat ? [{ id: feat.id, name: feat.name, source }] : [];
   });
+  const known = new Set(picked.map((f) => f.id));
+  return [...givenFeats(d, ix).filter((f) => !known.has(f.id)), ...picked].map(({ name, source }) => ({ name, source }));
 }
 
 export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
@@ -152,6 +154,8 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
   const spellAttribute = cls?.spellAttribute ?? d.keyAttribute;
   const spellMod = cls?.hasSpellDc && spellAttribute ? mods[spellAttribute] + proficiency(ranks.spellcasting, d.level) : null;
   const names = (ids: string[]) => ids.flatMap((id) => ix.spells.get(id)?.name ?? []);
+  const ofRank = (ids: string[], rank: number) => names(ids.filter((id) => (ix.spells.get(id)?.cantrip ? 0 : ix.spells.get(id)?.rank) === rank));
+  const given = (rank: number) => [...new Set([...givenSpells(d, chosen, rank), ...ofRank(d.extraSpells, rank)])];
 
   return {
     level: d.level,
@@ -165,7 +169,9 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
     className: cls?.name,
     choices: (cls?.groups ?? []).flatMap((g) => {
       const value = g.options.filter((o) => d.choices[g.id]?.includes(o.id)).map((o) => o.name);
-      return value.length ? [{ title: g.title, value: value.join(", ") }] : [];
+      const list = value.join(", ");
+      // Some options repeat the title: « Lignage : Impérial ».
+      return list ? [{ title: g.title, value: list.replace(new RegExp(`^${g.title}\\s*:\\s*`), "") }] : [];
     }),
     classNotes: d.classNotes.trim(),
     deity: pick(ix.deities, d.deity)?.name,
@@ -195,9 +201,10 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
       tradition: d.tradition ?? "",
       mode: cls.casting.mode === "prepared" ? "préparés" : "spontanés",
       cantrips: names(d.cantrips),
+      givenCantrips: given(0),
       ranks: spellSlots(cls.casting, d.level)
-        .map((slots, i) => ({ rank: i + 1, slots, names: names(d.spells.filter((id) => ix.spells.get(id)?.rank === i + 1)) }))
-        .filter((r) => r.slots || r.names.length),
+        .map((slots, i) => ({ rank: i + 1, slots, names: ofRank(d.spells, i + 1), given: given(i + 1) }))
+        .filter((r) => r.slots || r.names.length || r.given.length),
     },
     equipment: owned.map((o) => ({ name: o.item.name, quantity: o.quantity })),
     bulk: `${Math.floor(bulk / 10)}${bulk % 10 ? ` + ${bulk % 10} L` : ""} / ${5 + mods.str}`,

@@ -41,6 +41,7 @@ export interface HeritageOption extends Option {
   ancestry?: string;
   /** Ancestry feats opened by a versatile heritage. */
   feats: string[];
+  gifts?: Gifts;
 }
 
 export interface BackgroundOption extends Option {
@@ -53,10 +54,25 @@ export interface BackgroundOption extends Option {
 }
 
 /** One choice inside a class (muse, instinct, order…) and what it grants. */
+/** Feats given by a choice: named ones from the level where they come, and a number to pick freely. */
+export interface Gifts {
+  feats: { id: string; name: string; level: number }[];
+  open: number;
+}
+
+/** Rank 0 for a cantrip. */
+export interface GrantedSpell {
+  rank: number;
+  name: string;
+}
+
 export interface ClassChoice extends Option {
   skills: string[];
   skillPicks: number;
   tradition?: Tradition;
+  gifts?: Gifts;
+  /** Spells the choice gives, on top of those picked. */
+  spells?: GrantedSpell[];
   /** The choice sets the key attribute. */
   keyAttribute?: Attribute;
   /** The choice allows another key attribute. */
@@ -103,6 +119,7 @@ export interface ClassLevel {
 }
 
 export interface ClassOption extends Option {
+  gifts?: Gifts;
   hp: number;
   keyAttributes: Attribute[];
   perception: RankValue;
@@ -253,6 +270,10 @@ export interface Draft {
   weapons: string[];
   gear: { id: string; quantity: number }[];
   extraFeats: string[];
+  /** Feats granted by the GM on top of those of the choices; null until the player says how many. */
+  bonusFeats: number | null;
+  /** Spells given by a feat, a heritage…, beyond those of the class. */
+  extraSpells: string[];
   level: number;
   /** Experience since the last level, below 1,000. */
   xp: number;
