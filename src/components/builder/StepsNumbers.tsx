@@ -7,17 +7,13 @@ import {
   backgroundSlots,
   chosenOptions,
   FREE_BOOSTS,
-  givenTradition,
   keyAttributes,
   pick,
   skillPlan,
 } from "../../lib/builder/rules";
-import { ATTRIBUTES, type Attribute, type Slot, TRADITIONS } from "../../lib/builder/types";
+import { ATTRIBUTES, type Attribute, type Slot } from "../../lib/builder/types";
 import { type StepProps, toggle } from "./context";
 import { ChoiceRow } from "./fields";
-import OptionPicker from "./OptionPicker";
-import { useState } from "preact/hooks";
-import { spellSlots, spellsToPick } from "../../lib/builder/levels";
 
 /** The boosts of one source: fixed ones as text, open ones as rows of buttons. */
 function BoostGroup({ title, slots, values, onChange }: { title: string; slots: Slot[]; values: (Attribute | null)[]; onChange: (v: (Attribute | null)[]) => void }) {
@@ -189,56 +185,6 @@ export function SkillsStep({ draft, data, ix, update }: StepProps) {
           </button>
         )}
       </section>
-    </>
-  );
-}
-
-export function SpellsStep({ draft, data, ix, update }: StepProps) {
-  const cls = pick(ix.classes, draft.classId);
-  const [rankPicked, setRank] = useState(1);
-  if (!cls?.casting) return null;
-  const { casting } = cls;
-  const slots = spellSlots(casting, draft.level);
-  const rank = Math.min(rankPicked, slots.length);
-  const others = draft.spells.filter((id) => ix.spells.get(id)?.rank !== rank);
-  const available = data.spells.filter((s) => draft.tradition && s.traditions.includes(draft.tradition));
-  return (
-    <>
-      {!givenTradition(cls, chosenOptions(draft, cls)) && (
-        <ChoiceRow
-          legend="Tradition magique (indiquée par votre option de classe)"
-          options={TRADITIONS.map((t) => ({ value: t, label: t }))}
-          value={draft.tradition}
-          onChange={(tradition) => update({ tradition })}
-        />
-      )}
-      {casting.note && <p class="builder-note">{casting.note}</p>}
-      {draft.tradition && (
-        <>
-          <OptionPicker
-            key={`cantrips-${draft.tradition}`}
-            title="Tours de magie"
-            options={available.filter((s) => s.cantrip)}
-            selected={draft.cantrips}
-            max={casting.cantrips}
-            strict={false}
-            onChange={(cantrips) => update({ cantrips })}
-          />
-          {slots.length > 1 && (
-            <ChoiceRow legend="Rang des sorts" options={slots.map((_, i) => ({ value: String(i + 1), label: String(i + 1) }))} value={String(rank)} onChange={(v) => v && setRank(Number(v))} />
-          )}
-          <OptionPicker
-            key={`spells-${draft.tradition}-${rank}`}
-            title={`Sorts de rang ${rank}`}
-            hint={slots[rank - 1] ? `Vous en lancez ${slots[rank - 1]} par jour. Un sort de rang inférieur peut aussi être intensifié à ce rang.` : "Vous n'avez plus d'emplacement de ce rang : ces sorts se lancent intensifiés."}
-            options={available.filter((s) => !s.cantrip && s.rank === rank)}
-            selected={draft.spells.filter((id) => ix.spells.get(id)?.rank === rank)}
-            max={spellsToPick(casting, draft.level)[rank - 1]}
-            strict={false}
-            onChange={(spells) => update({ spells: [...others, ...spells] })}
-          />
-        </>
-      )}
     </>
   );
 }

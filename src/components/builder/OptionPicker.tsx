@@ -40,7 +40,7 @@ export default function OptionPicker<T extends Pickable>({
   options,
   selected,
   max = 1,
-  strict = true,
+  multiple = false,
   onChange,
 }: {
   title: string;
@@ -49,8 +49,8 @@ export default function OptionPicker<T extends Pickable>({
   selected: string[];
   /** null: as many as wanted, no counter. */
   max?: number | null;
-  /** false: `max` is only the expected number, more can be picked. */
-  strict?: boolean;
+  /** The list stays open and shows its counter even when only one can be picked. */
+  multiple?: boolean;
   onChange: (ids: string[]) => void;
 }) {
   const id = useId();
@@ -61,7 +61,7 @@ export default function OptionPicker<T extends Pickable>({
   const changeButton = useRef<HTMLButtonElement>(null);
   const justPicked = useRef(false);
 
-  const single = max === 1 && strict;
+  const single = max === 1 && !multiple;
   const folded = single && selected.length === 1 && !open;
   const hasRare = useMemo(() => options.some((o) => o.rarity !== "common") && options.some((o) => o.rarity === "common"), [options]);
 
@@ -93,14 +93,14 @@ export default function OptionPicker<T extends Pickable>({
   };
 
   const shown = folded ? options.filter((o) => selected.includes(o.id)) : results.slice(0, limit);
-  const full = strict && !single && max !== null && selected.length >= max;
+  const full = !single && max !== null && selected.length >= max;
 
   return (
     <section class="picker" aria-labelledby={id}>
       <div class="picker-head">
         <h3 id={id}>{title}</h3>
         {!single && max !== null && (
-          <span class="picker-count" data-done={selected.length >= max}>
+          <span class="picker-count" data-done={selected.length === max} data-over={selected.length > max}>
             {selected.length} / {max}
           </span>
         )}

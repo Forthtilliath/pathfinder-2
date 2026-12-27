@@ -22,6 +22,10 @@
   color: var(--uncommon);
 }
 
+.picker-count[data-over="true"]::after {
+  content: " en trop";
+}
+
 .picker-tools {
   margin-top: 0.5rem;
 }
@@ -266,23 +270,6 @@
   padding-left: 1.1rem;
   margin: 0.5rem 0 0;
   list-style: disc;
-}
-
-.builder-missing ul {
-  list-style: none;
-  padding: 0;
-  margin: 0.5rem 0;
-}
-
-.builder-missing button {
-  font: inherit;
-  font-weight: 700;
-  color: var(--link);
-  background: none;
-  border: 0;
-  padding: 0;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .builder-extra summary {

@@ -136,11 +136,6 @@ a.builder-button {
   text-decoration: none;
 }
 
-.builder-links {
-  margin: 0 0 1rem;
-  font-family: var(--sans);
-}
-
 .builder-button:hover:not(:disabled) {
   border-color: var(--trait);
 }

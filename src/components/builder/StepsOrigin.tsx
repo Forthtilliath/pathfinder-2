@@ -102,7 +102,7 @@ export function ClassStep({ draft, data, ix, update }: StepProps) {
               onChange={([classFeat]) => update({ classFeat })}
             />
           ) : (
-            <p class="builder-hint">Cette classe ne choisit pas de don de classe au niveau 1. Si l'une de vos options en offre un, ajoutez-le aux finitions.</p>
+            <p class="builder-hint">Cette classe ne choisit pas de don de classe au niveau 1. Si l'une de vos options en offre un, il apparaît à l'étape « Dons en plus ».</p>
           )}
           {CLASS_NOTES[cls.id] && (
             <TextField
