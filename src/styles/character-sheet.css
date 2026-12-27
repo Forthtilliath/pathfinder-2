@@ -1,0 +1,226 @@
+/* ------------------------------------------------------------------ */
+/* Character sheet shown beside the builder                            */
+/* ------------------------------------------------------------------ */
+
+.sheet {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-top: 5px solid var(--trait);
+  border-radius: 4px;
+  padding: 1rem;
+  line-height: 1.35;
+  font-size: 0.95rem;
+}
+
+.sheet :is(dl, dd, ul, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet :is(dt, small) {
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+/* The part the current step fills in. */
+.sheet [data-active="true"] {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.sheet-header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+
+.sheet-name {
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.sheet-level {
+  font-family: var(--sans);
+  font-weight: 700;
+}
+
+.sheet-concept {
+  grid-column: 1 / -1;
+  font-style: italic;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.sheet-identity {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 1rem;
+  margin-top: 0.8rem !important;
+}
+
+.sheet-field dd {
+  font-weight: 700;
+  border-bottom: 1px solid var(--rule);
+  min-height: 1.45em;
+}
+
+.sheet-blank {
+  display: inline-block;
+  min-width: 2rem;
+}
+
+.sheet-attributes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.35rem;
+  margin-top: 1rem !important;
+}
+
+.sheet-attributes div,
+.sheet-stat {
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  text-align: center;
+  padding: 0.3rem 0.2rem;
+}
+
+.sheet-attributes div[data-key="true"] {
+  border-color: var(--trait);
+  box-shadow: inset 0 0 0 1px var(--trait);
+}
+
+.sheet-attributes abbr {
+  text-decoration: none;
+}
+
+.sheet-attributes dd {
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.sheet-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.6rem !important;
+}
+
+.sheet-stat {
+  flex: 1 1 5.4rem;
+}
+
+.sheet-stat strong {
+  display: block;
+  font-size: var(--step-2);
+  line-height: 1.15;
+  font-variant-numeric: lining-nums;
+}
+
+.sheet-saves {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem 0.9rem;
+  margin-top: 0.6rem !important;
+}
+
+.sheet-saves dd {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+}
+
+/* Rank: hollow, filled, then expert colour. The rank is also written for screen readers. */
+.sheet-rank {
+  flex: none;
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 1.5px solid var(--ink-muted);
+  border-radius: 50%;
+}
+
+.sheet-rank[data-rank="1"] {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.sheet-rank[data-rank="2"] {
+  background: var(--rank-expert);
+  border-color: var(--rank-expert);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--rank-expert);
+}
+
+.sheet-part {
+  margin-top: 1rem;
+}
+
+.sheet-part h3 {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  color: var(--trait-ink);
+  background: var(--trait);
+  padding: 0.15rem 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.sheet-skills {
+  columns: 2;
+  column-gap: 1rem;
+}
+
+.sheet-skills li {
+  break-inside: avoid;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-bottom: 1px solid var(--rule);
+  padding-block: 0.1rem;
+}
+
+.sheet-skills li > span:nth-child(2) {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.sheet-skills li[data-trained="true"] {
+  font-weight: 700;
+}
+
+.sheet-skills strong,
+.sheet-strikes strong {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.sheet-strikes li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  padding-block: 0.15rem;
+}
+
+.sheet-damage {
+  grid-column: 1 / -1;
+  color: var(--ink-muted);
+}
+
+.sheet-features,
+.sheet-money {
+  color: var(--ink-muted);
+}
+
+.sheet-features {
+  margin-top: 0.3rem;
+}

@@ -1,0 +1,252 @@
+/* ------------------------------------------------------------------ */
+/* Character builder: steps and pickers                                */
+/* ------------------------------------------------------------------ */
+
+.builder-title {
+  font-size: var(--step-4);
+  margin-bottom: 1.25rem;
+}
+
+.builder-loading,
+.builder-hint {
+  color: var(--ink-muted);
+}
+
+.builder-hint {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 0.95rem;
+}
+
+.builder-note {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.9rem;
+  background: var(--roll-bg);
+  border-radius: 6px;
+}
+
+.builder-steps ol {
+  /* Contains the visually hidden labels: they would widen the page once the list scrolls. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  font-family: var(--sans);
+}
+
+.builder-steps button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.35rem 0.7rem 0.35rem 0.4rem;
+  cursor: pointer;
+}
+
+.builder-steps button:hover {
+  border-color: var(--trait);
+}
+
+.builder-steps button[aria-current] {
+  background: var(--trait);
+  border-color: var(--trait);
+  color: var(--trait-ink);
+}
+
+.step-number {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--roll-bg);
+  color: var(--ink);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.builder-steps button[data-done="true"] .step-number {
+  background: var(--uncommon-bg);
+  color: #fff;
+}
+
+.builder-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.builder-panel h2 {
+  font-size: var(--step-3);
+  scroll-margin-top: 5rem;
+}
+
+.builder-panel h2:focus {
+  outline: none;
+}
+
+.builder-intro {
+  margin: 0.4rem 0 1.5rem;
+  max-width: 60ch;
+}
+
+.builder-panel h3 {
+  font-size: var(--step-1);
+}
+
+.builder-panel > section {
+  margin-bottom: 1.75rem;
+}
+
+/* Buttons and fields */
+
+.builder-button {
+  font: inherit;
+  font-family: var(--sans);
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+
+.builder-button:hover:not(:disabled) {
+  border-color: var(--trait);
+}
+
+.builder-button.small {
+  padding: 0.2rem 0.65rem;
+}
+
+.builder-button.primary {
+  background: var(--trait);
+  border-color: var(--trait);
+  color: var(--trait-ink);
+}
+
+.builder-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.builder-fields {
+  display: grid;
+  gap: 1.1rem;
+  margin-block: 1.25rem;
+}
+
+.builder-field {
+  margin-block: 0.5rem;
+}
+
+.builder-field label {
+  display: block;
+  font-family: var(--sans);
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.builder-field :is(input, select, textarea),
+.lore-row input,
+.gear-list input {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.5rem 0.75rem;
+}
+
+.builder-check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-family: var(--sans);
+  margin-block: 0.5rem;
+}
+
+.builder-check input,
+.skill-option input {
+  accent-color: var(--trait);
+}
+
+.builder-nav {
+  border-top: 1px solid var(--rule);
+  margin-top: 2rem;
+  padding-top: 1rem;
+}
+
+.builder-issues {
+  margin: 0 0 0.75rem;
+  color: var(--ink-muted);
+}
+
+.builder-nav-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.builder-sheet {
+  position: sticky;
+  top: 4.5rem;
+  max-height: calc(100dvh - 5.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.builder-sheet-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.builder-switch {
+  display: none;
+}
+
+/* Narrow screens: one view at a time, with a button to switch. */
+@media (max-width: 62rem) {
+  .builder-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .builder-sheet {
+    position: static;
+    max-height: none;
+  }
+  .builder[data-view="steps"] .builder-sheet,
+  .builder[data-view="sheet"] .builder-panel {
+    display: none;
+  }
+  .builder-switch {
+    display: block;
+    position: sticky;
+    bottom: 1rem;
+    margin: 1.5rem 0 0 auto;
+    box-shadow: var(--shadow);
+    z-index: 5;
+  }
+}
+
+@media (max-width: 40rem) {
+  .builder-steps ol {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.4rem;
+  }
+  .builder-steps button {
+    white-space: nowrap;
+  }
+}
