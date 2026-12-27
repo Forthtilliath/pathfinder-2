@@ -55,6 +55,10 @@ export const linkedSkills = (html: string): string[] => [
   ...new Set([...html.matchAll(/href="\/competences\/([a-z0-9-]+)\/"/g)].map((m) => m[1])),
 ];
 
+/** Equipment linked in a text, in order. */
+export const linkedItems = (html: string): { id: string; name: string }[] =>
+  [...html.matchAll(/href="\/equipement\/([a-z0-9-]+)\/"[^>]*>([^<]*)</g)].map(([, id, name]) => ({ id, name }));
+
 const SKILL_LABEL = /Compétences? (?:de lignage|d['’]ordre|du patron|de mystère)/;
 const SKILL_SENTENCE = /(?:qualifié|entraîné) en(?: une)?/g;
 const OPEN_PICK = /^\s*(?:une )?(?:autre )?compétence|une (?:autre )?(?:compétence|des compétences)/;

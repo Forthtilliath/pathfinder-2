@@ -144,8 +144,10 @@ export function reconcile(input: Draft, ix: RulesIndex): Draft {
   d.armor = keep(d.armor, isKind(d.armor, "armor"));
   d.shield = keep(d.shield, isKind(d.shield, "shield"));
   d.weapons = [...new Set(d.weapons)].filter((id) => isKind(id, "weapon")).slice(0, LIST_LIMITS.weapons);
-  d.favoredWeapon = keep(d.favoredWeapon, d.classId === "pretre" && d.weapons.includes(d.favoredWeapon ?? ""));
   d.gear = d.gear.filter((g) => isKind(g.id, "gear") && g.quantity > 0).slice(0, LIST_LIMITS.gear);
   d.extraFeats = [...new Set(d.extraFeats)].filter((id) => ix.feats.has(id)).slice(0, LIST_LIMITS.extraFeats);
   return d;
 }
+
+/** Weapons a cleric is trained in thanks to their deity. */
+export const favoredWeapons = (d: Draft, ix: RulesIndex) => (d.classId === "pretre" ? (pick(ix.deities, d.deity)?.weapons ?? []) : []);

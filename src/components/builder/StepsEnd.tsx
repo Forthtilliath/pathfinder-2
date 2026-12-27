@@ -1,7 +1,7 @@
 /** Equipment and final touches. */
 import { useMemo, useState } from "preact/hooks";
 import { MAX_QUANTITY, TEXT_LIMITS } from "../../lib/builder/draft";
-import { chosenOptions, pick } from "../../lib/builder/rules";
+import { chosenOptions, favoredWeapons, pick } from "../../lib/builder/rules";
 import { buildSheet, formatMoney } from "../../lib/builder/sheet";
 import { stepIssues, type StepId, visibleSteps } from "../../lib/builder/steps";
 import { weaponRank } from "../../lib/builder/strikes";
@@ -28,17 +28,19 @@ export function EquipmentStep({ draft, data, ix, update }: StepProps) {
   const [showAll, setShowAll] = useState(false);
   const cls = pick(ix.classes, draft.classId);
   const sheet = buildSheet(draft, ix);
+  const favored = favoredWeapons(draft, ix);
 
   const options = useMemo(() => {
+    const favoredIds = new Set(favored.map((w) => w.id));
     const chosen = chosenOptions(draft, cls);
     const usable = (i: ItemOption): boolean => {
-      if (i.weapon) return weaponRank(i.weapon, cls, false) > 0;
+      if (i.weapon) return weaponRank(i.weapon, cls, favoredIds.has(i.id)) > 0;
       const category = i.armor?.category;
       return !category || !!cls?.defenses[category] || chosen.some((c) => !!CHOICE_PROFICIENCIES[c.id]?.defenses?.[category]);
     };
     const owned = new Set([draft.armor, ...draft.weapons]);
     return data.items.filter((i) => i.kind === shelf && (showAll || !cls || usable(i) || owned.has(i.id))).map(priced);
-  }, [data, shelf, showAll, cls, draft.choices, draft.armor, draft.weapons]);
+  }, [data, shelf, showAll, cls, draft.choices, draft.deity, draft.armor, draft.weapons]);
 
   const setQuantity = (id: string, quantity: number) =>
     update({ gear: draft.gear.map((g) => (g.id === id ? { id, quantity: Math.max(0, Math.min(MAX_QUANTITY, quantity)) } : g)) });
@@ -61,15 +63,12 @@ export function EquipmentStep({ draft, data, ix, update }: StepProps) {
 
       {shelf === "weapon" && (
         <>
-          <OptionPicker title="Armes" options={options} selected={draft.weapons} max={null} onChange={(weapons) => update({ weapons })} />
-          {draft.classId === "pretre" && draft.weapons.length > 0 && (
-            <ChoiceRow
-              legend="L'arme de prédilection de votre divinité est-elle dans la liste ? Vous la maîtrisez."
-              options={draft.weapons.map((id) => ({ value: id, label: ix.items.get(id)?.name ?? id }))}
-              value={draft.favoredWeapon}
-              onChange={(favoredWeapon) => update({ favoredWeapon })}
-            />
+          {favored.length > 0 && (
+            <p class="builder-hint">
+              Vous êtes qualifié avec l'arme de prédilection de votre divinité : <strong>{favored.map((w) => w.name).join(", ")}</strong>.
+            </p>
           )}
+          <OptionPicker title="Armes" options={options} selected={draft.weapons} max={null} onChange={(weapons) => update({ weapons })} />
         </>
       )}
       {(shelf === "armor" || shelf === "shield") && (

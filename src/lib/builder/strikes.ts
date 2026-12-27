@@ -1,7 +1,7 @@
 /** Attack and damage of the fist and of each weapon owned. */
 import { signed } from "./attributes.ts";
 import { DEX_DAMAGE_CHOICE, FIST_DICE } from "./class-rules.ts";
-import type { RulesIndex } from "./rules.ts";
+import { favoredWeapons, type RulesIndex } from "./rules.ts";
 import type { Attribute, ClassChoice, ClassOption, Draft, ItemOption, RankValue } from "./types.ts";
 
 export interface Strike {
@@ -46,9 +46,10 @@ export function strikes(d: Draft, ix: RulesIndex, mods: Record<Attribute, number
   const dexDamage = chosen.some((c) => c.id === DEX_DAMAGE_CHOICE);
   const fistDie = FIST_DICE[cls?.id ?? ""];
   const fist = fistDie ? { ...FIST, damage: `${fistDie} C` } : FIST;
+  const favored = new Set(favoredWeapons(d, ix).map((w) => w.id));
   const owned = d.weapons.flatMap((id) => {
     const item = ix.items.get(id);
-    return item?.weapon ? [{ name: item.name, weapon: item.weapon, favored: d.favoredWeapon === id }] : [];
+    return item?.weapon ? [{ name: item.name, weapon: item.weapon, favored: favored.has(id) }] : [];
   });
   return [...owned, { name: "Poing", weapon: fist, favored: false }].map(({ name, weapon: w, favored }) => {
     const rank = weaponRank(w, cls, favored);
