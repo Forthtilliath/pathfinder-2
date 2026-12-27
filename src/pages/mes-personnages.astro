@@ -1,0 +1,17 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import CharacterList from "../components/builder/CharacterList.tsx";
+import { buildData } from "../lib/builder/build-data";
+import type { Option } from "../lib/builder/types";
+import "../styles/builder.css";
+import "../styles/portfolio.css";
+
+const { ancestries, classes } = buildData();
+const names = (options: Option[]) => Object.fromEntries(options.map((o) => [o.id, o.name]));
+---
+
+<BaseLayout title="Mes personnages" description="Retrouvez vos personnages Pathfinder 2 enregistrés dans ce navigateur, modifiez-les, exportez-les et importez-les.">
+  <h1 class="builder-title">Mes personnages</h1>
+  <CharacterList client:load ancestries={names(ancestries)} classes={names(classes)} />
+  <noscript><p>La liste de vos personnages a besoin de JavaScript.</p></noscript>
+</BaseLayout>

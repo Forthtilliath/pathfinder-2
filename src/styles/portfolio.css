@@ -1,0 +1,73 @@
+/* ------------------------------------------------------------------ */
+/* Saved characters                                                    */
+/* ------------------------------------------------------------------ */
+
+.portfolio-tools,
+.portfolio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.portfolio-status {
+  margin: 0;
+}
+
+.portfolio [role="status"]:focus,
+.portfolio-import h2:focus {
+  outline: none;
+}
+
+.portfolio [data-error="true"] {
+  border-left: 4px solid var(--trait);
+}
+
+.portfolio-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+  list-style: none;
+  margin: 1.5rem 0;
+  padding: 0;
+}
+
+.portfolio-list li {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.portfolio-list h2,
+.portfolio-import h2 {
+  font-size: var(--step-1);
+  margin: 0 0 0.25rem;
+}
+
+.portfolio-list p {
+  margin: 0 0 0.35rem;
+}
+
+.portfolio-concept {
+  font-style: italic;
+}
+
+.portfolio-list .portfolio-actions {
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.portfolio-import .portfolio-actions {
+  margin-top: 0.75rem;
+}
+
+.portfolio-import {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--trait);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
