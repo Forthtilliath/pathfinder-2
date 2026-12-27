@@ -103,10 +103,32 @@ export interface Entry {
   progression?: ProgressionLevel[];
 }
 
+/** Proficiencies a class feature can raise (1 trained to 4 legendary), plus weapon specialization (1, then 2 when greater). */
+export type RankKey =
+  | "perception"
+  | "fortitude"
+  | "reflex"
+  | "will"
+  | "unarmed"
+  | "simple"
+  | "martial"
+  | "advanced"
+  | "firearm"
+  | "advancedFirearm"
+  | "bomb"
+  | "unarmored"
+  | "light"
+  | "medium"
+  | "heavy"
+  | "classDc"
+  | "spellcasting"
+  | "crafting"
+  | "specialization";
+
 export interface ProgressionLevel {
   level: number;
-  /** French label; href of its page or list when there is one; preview path for entries. */
-  items: { label: string; href?: string; preview?: string }[];
+  /** French label; href of its page or list when there is one; preview path for entries; ranks for class features that raise some. */
+  items: { label: string; href?: string; preview?: string; ranks?: Partial<Record<RankKey, number>> }[];
 }
 
 /** Compact row used by list pages (loaded as JSON). */

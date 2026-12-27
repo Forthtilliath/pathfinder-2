@@ -5,6 +5,7 @@
 import { entryPath } from "../../src/lib/collections.ts";
 import type { ProgressionLevel } from "../../src/lib/types.ts";
 import { elide, type Draft } from "./adapters.ts";
+import { featureRanks } from "./class-ranks.ts";
 
 type Item = ProgressionLevel["items"][number];
 
@@ -15,6 +16,7 @@ export const classFeatLabel = (className: string) => `Don ${elide(className.toLo
 
 export function classProgression(c: Draft, features: Draft[]): ProgressionLevel[] {
   const s = c.doc.system;
+  const classSlug = s.slug ?? c.doc.name.toLowerCase();
   const levels = new Map<number, Item[]>();
   const add = (level: number, item: Item) => levels.set(level, [...(levels.get(level) ?? []), item]);
   const each = (key: string, item: Item) => {
@@ -37,7 +39,8 @@ export function classProgression(c: Draft, features: Draft[]): ProgressionLevel[
     const feature = features.find((f) => f.doc._id === key || f.doc.name === key);
     if (!feature || !item.level) continue;
     const path = entryPath("classFeatures", feature.id!);
-    add(item.level, { label: feature.name!, href: `/${path}/`, preview: path });
+    const ranks = featureRanks(feature.doc, classSlug);
+    add(item.level, { label: feature.name!, href: `/${path}/`, preview: path, ...(Object.keys(ranks).length && { ranks }) });
   }
 
   return [...levels]
