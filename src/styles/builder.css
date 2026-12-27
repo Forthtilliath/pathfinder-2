@@ -12,6 +12,18 @@
   color: var(--ink-muted);
 }
 
+/* Shown by the style sheet alone: it still works when the script of the page fails to start. */
+.builder-slow {
+  visibility: hidden;
+  animation: builder-slow 0s 8s forwards;
+}
+
+@keyframes builder-slow {
+  to {
+    visibility: visible;
+  }
+}
+
 .builder-hint {
   margin: 0.25rem 0 0.75rem;
   font-size: 0.95rem;

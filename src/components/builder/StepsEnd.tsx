@@ -1,12 +1,12 @@
 /** Equipment and final touches. */
 import { useMemo, useState } from "preact/hooks";
-import { MAX_QUANTITY, TEXT_LIMITS } from "../../lib/builder/draft";
+import { MAX_EARNED, MAX_QUANTITY, TEXT_LIMITS } from "../../lib/builder/draft";
 import { chosenOptions, favoredWeapons, pick } from "../../lib/builder/rules";
 import { buildSheet, formatMoney } from "../../lib/builder/sheet";
 import { stepIssues, type StepId, visibleSteps } from "../../lib/builder/steps";
 import { weaponRank } from "../../lib/builder/strikes";
-import { CHOICE_PROFICIENCIES } from "../../lib/builder/class-rules";
-import type { ItemOption } from "../../lib/builder/types";
+import { classRanks } from "../../lib/builder/levels";
+import type { ItemOption, Rune } from "../../lib/builder/types";
 import type { StepProps } from "./context";
 import { ChoiceRow, DeityField, TextField } from "./fields";
 import OptionPicker from "./OptionPicker";
@@ -17,6 +17,12 @@ const SHELVES: { value: Shelf; label: string }[] = [
   { value: "armor", label: "Armure" },
   { value: "shield", label: "Bouclier" },
   { value: "gear", label: "Matériel" },
+];
+const RUNE_FIELDS: { rune: Rune; label: string }[] = [
+  { rune: "attack", label: "Armes : bonus d'attaque" },
+  { rune: "striking", label: "Armes : dés de dégâts en plus" },
+  { rune: "armor", label: "Armure : bonus à la CA" },
+  { rune: "resilient", label: "Armure : bonus aux sauvegardes" },
 ];
 const ADVENTURER_PACK = "panoplie-d-aventurier";
 
@@ -32,15 +38,15 @@ export function EquipmentStep({ draft, data, ix, update }: StepProps) {
 
   const options = useMemo(() => {
     const favoredIds = new Set(favored.map((w) => w.id));
-    const chosen = chosenOptions(draft, cls);
+    const ranks = classRanks(draft, cls, chosenOptions(draft, cls));
     const usable = (i: ItemOption): boolean => {
-      if (i.weapon) return weaponRank(i.weapon, cls, favoredIds.has(i.id)) > 0;
+      if (i.weapon) return weaponRank(i.weapon, draft, ranks, favoredIds.has(i.id)) > 0;
       const category = i.armor?.category;
-      return !category || !!cls?.defenses[category] || chosen.some((c) => !!CHOICE_PROFICIENCIES[c.id]?.defenses?.[category]);
+      return !category || ranks[category] > 0;
     };
     const owned = new Set([draft.armor, ...draft.weapons]);
     return data.items.filter((i) => i.kind === shelf && (showAll || !cls || usable(i) || owned.has(i.id))).map(priced);
-  }, [data, shelf, showAll, cls, draft.choices, draft.deity, draft.armor, draft.weapons]);
+  }, [data, shelf, showAll, cls, draft.level, draft.choices, draft.deity, draft.armor, draft.weapons]);
 
   const setQuantity = (id: string, quantity: number) =>
     update({ gear: draft.gear.map((g) => (g.id === id ? { id, quantity: Math.max(0, Math.min(MAX_QUANTITY, quantity)) } : g)) });
@@ -53,6 +59,27 @@ export function EquipmentStep({ draft, data, ix, update }: StepProps) {
         <span> · Encombrement {sheet.bulk}</span>
       </p>
       {sheet.overloaded && <p class="builder-note">Vous êtes surchargé : votre personnage sera ralenti. Retirez du poids ou montez la Force.</p>}
+      {draft.level > 1 && (
+        <div class="equipment-gains">
+          <label>
+            Argent gagné en jeu (po)
+            <input type="number" inputMode="numeric" min={0} max={MAX_EARNED} value={draft.earned} onChange={(e) => update({ earned: Math.max(0, Math.min(MAX_EARNED, Math.trunc(Number(e.currentTarget.value)) || 0)) })} />
+          </label>
+          {RUNE_FIELDS.map(({ rune, label }) => (
+            <label key={rune}>
+              {label}
+              <select value={draft.runes[rune]} onChange={(e) => update({ runes: { ...draft.runes, [rune]: Number(e.currentTarget.value) } })}>
+                {[0, 1, 2, 3].map((n) => (
+                  <option key={n} value={n}>
+                    {n ? `+${n}` : "Aucun"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <p class="builder-hint">Les runes d'arme s'appliquent à toutes vos attaques, sauf aux bombes. Notez les autres objets magiques aux finitions.</p>
+        </div>
+      )}
       <ChoiceRow legend="Rayon" options={SHELVES} value={shelf} onChange={(v) => v && setShelf(v)} />
       {(shelf === "weapon" || shelf === "armor") && cls && (
         <label class="builder-check">

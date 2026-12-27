@@ -51,7 +51,7 @@ export default function CharacterSheet({ sheet: s, step }: { sheet: Sheet; step:
     <div class="sheet">
       <header class="sheet-header" data-active={step === "concept"}>
         <p class="sheet-name">{s.name || "Votre personnage"}</p>
-        <p class="sheet-level">Niveau 1</p>
+        <p class="sheet-level">Niveau {s.level}</p>
         {s.concept && <p class="sheet-concept">{s.concept}</p>}
       </header>
 
@@ -119,7 +119,7 @@ export default function CharacterSheet({ sheet: s, step }: { sheet: Sheet; step:
         </ul>
       </Part>
 
-      <Part title="Dons et aptitudes" active={["ancestry", "background", "class", "finish"].includes(step)}>
+      <Part title="Dons et aptitudes" active={["ancestry", "background", "class", "levels", "finish"].includes(step)}>
         {s.feats.length + s.features.length === 0 ? (
           <Blank />
         ) : (
@@ -144,9 +144,12 @@ export default function CharacterSheet({ sheet: s, step }: { sheet: Sheet; step:
           <p>
             <strong>Tours de magie</strong> : {s.spells.cantrips.join(", ") || <Blank />}
           </p>
-          <p>
-            <strong>Rang 1</strong> ({s.spells.slots} par jour) : {s.spells.ranked.join(", ") || <Blank />}
-          </p>
+          {s.spells.ranks.map((r) => (
+            <p key={r.rank}>
+              <strong>Rang {r.rank}</strong>
+              {r.slots > 0 && ` (${r.slots} par jour)`} : {r.names.join(", ") || <Blank />}
+            </p>
+          ))}
         </Part>
       )}
 
