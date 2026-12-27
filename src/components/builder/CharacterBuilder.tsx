@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { emptyDraft } from "../../lib/builder/draft";
-import { isCharacterId, migrateLegacyDraft, newId, readCharacter, writeCharacter } from "../../lib/builder/portfolio";
+import { exportCharacters, exportFileName } from "../../lib/builder/exchange";
 import { indexData, reconcile, withLevels } from "../../lib/builder/rules";
 import { buildSheet, type Sheet } from "../../lib/builder/sheet";
 import { stepIssues, type StepId, visibleSteps } from "../../lib/builder/steps";
@@ -9,10 +8,14 @@ import CharacterSheet from "./CharacterSheet";
 import type { StepProps } from "./context";
 import { downloadFile } from "./download";
 import LevelBar from "./LevelBar";
+import SaveStatus from "./SaveStatus";
 import { LevelsStep } from "./StepLevels";
-import { EquipmentStep, FinishStep } from "./StepsEnd";
-import { AttributesStep, SkillsStep, SpellsStep } from "./StepsNumbers";
+import { EquipmentStep } from "./StepEquipment";
+import { DetailsStep, ExtrasStep, FinishStep } from "./StepsFinal";
+import { AttributesStep, SkillsStep } from "./StepsNumbers";
+import { SpellsStep } from "./StepSpells";
 import { AncestryStep, BackgroundStep, ClassStep, ConceptStep } from "./StepsOrigin";
+import { type Opened, openCharacter, useSavedCharacter } from "./useSavedCharacter";
 
 const DATA_URL = "/createur/donnees.json";
 const LEVELS_URL = "/createur/niveaux.json";
@@ -27,29 +30,6 @@ const fetchJson = async <T,>(url: string): Promise<T> => {
 
 /** Level data is needed as soon as a draft holds choices made above level 1: without it they would look invalid. */
 const usesLevels = (d: Draft) => d.level > 1 || Object.keys(d.levels).length > 0;
-
-interface Opened {
-  id: string;
-  draft: Draft;
-  /** Why the requested character could not be opened. */
-  notice?: string;
-}
-
-/** The character named in the address (?id=…), or a new one. */
-function openCharacter(): Opened {
-  const blank = (notice?: string): Opened => ({ id: newId(), draft: emptyDraft(), notice });
-  const id = new URLSearchParams(location.search).get("id");
-  try {
-    migrateLegacyDraft(localStorage);
-    if (id === null) return blank();
-    const saved = isCharacterId(id) ? readCharacter(localStorage, id) : null;
-    if (saved === null) return blank("Ce personnage n'est pas dans ce navigateur : vous partez d'une feuille vierge.");
-    if (saved === "unreadable") return blank("L'enregistrement de ce personnage est illisible : vous partez d'une feuille vierge.");
-    return { id, draft: saved.draft };
-  } catch {
-    return blank();
-  }
-}
 
 async function downloadPdf(sheet: Sheet) {
   const { createPdf, pdfFileName } = await import("../../lib/builder/pdf");
@@ -114,22 +94,7 @@ function Builder({ data, opened, loadLevels }: { data: BuilderData; opened: Open
   const heading = useRef<HTMLHeadingElement>(null);
   const stepList = useRef<HTMLOListElement>(null);
   const moved = useRef(false);
-  const changed = useRef(false);
-  const [unsaved, setUnsaved] = useState(false);
-
-  useEffect(() => {
-    // Opening a character is not a change: nothing is stored until the player does something.
-    if (!changed.current) return;
-    try {
-      writeCharacter(localStorage, { id: opened.id, updatedAt: new Date().toISOString(), draft });
-      const address = `?id=${opened.id}`;
-      if (location.search !== address) history.replaceState(history.state, "", address);
-      setUnsaved(false);
-    } catch {
-      // Private browsing or full storage: the builder still works, and says that nothing is kept.
-      setUnsaved(true);
-    }
-  }, [draft]);
+  const saved = useSavedCharacter(opened, draft);
 
   useEffect(() => {
     // On a phone the steps scroll sideways: the open one stays in view.
@@ -151,12 +116,17 @@ function Builder({ data, opened, loadLevels }: { data: BuilderData; opened: Open
   const sheet = useMemo(() => buildSheet(draft, ix), [draft, ix]);
   const issues = stepIssues(step.id, draft, ix);
   const update = (changes: Partial<Draft>) => {
-    changed.current = true;
+    saved.markChanged();
     setDraft((d) => reconcile({ ...d, ...changes }, ix));
   };
   const goTo = (id: StepId) => {
     setView("steps");
     setStepId(id);
+  };
+
+  const saveCopy = () => {
+    const character = saved.current();
+    downloadFile(exportCharacters([character]), "application/json", exportFileName([character]));
   };
 
   const savePdf = async () => {
@@ -180,24 +150,35 @@ function Builder({ data, opened, loadLevels }: { data: BuilderData; opened: Open
     levels: () => <LevelsStep {...props} />,
     spells: () => <SpellsStep {...props} />,
     equipment: () => <EquipmentStep {...props} />,
-    finish: () => <FinishStep {...props} goTo={goTo} />,
+    extras: () => <ExtrasStep {...props} />,
+    details: () => <DetailsStep {...props} />,
+    finish: () => (
+      <FinishStep
+        {...props}
+        goTo={goTo}
+        saved={!!saved.state.savedAt && !saved.state.failed}
+        actions={
+          <div class="builder-nav-buttons">
+            <button type="button" class="builder-button primary" disabled={pdfState === "busy"} onClick={savePdf}>
+              Télécharger la feuille
+            </button>
+            <button type="button" class="builder-button" onClick={saveCopy}>
+              Garder une copie en fichier
+            </button>
+          </div>
+        }
+      />
+    ),
   };
 
   return (
     <div class="builder" data-view={view}>
-      <p class="builder-links">
-        <a href="/mes-personnages/">Mes personnages</a>
-      </p>
+      <SaveStatus state={saved.state} onSave={saved.save} onCopy={saveCopy} />
       {opened.notice && <p class="builder-note">{opened.notice}</p>}
-      {unsaved && (
-        <p class="builder-note" role="alert">
-          Le navigateur refuse d'enregistrer ce personnage : téléchargez son PDF avant de quitter la page.
-        </p>
-      )}
       <nav class="builder-steps" aria-label="Étapes de création">
         <ol ref={stepList}>
           {steps.map((s, i) => {
-            const done = s.id !== "finish" && stepIssues(s.id, draft, ix).length === 0;
+            const done = stepIssues(s.id, draft, ix).length === 0;
             return (
               <li key={s.id}>
                 <button type="button" aria-current={s.id === step.id ? "step" : undefined} data-done={done} onClick={() => goTo(s.id)}>
@@ -266,7 +247,7 @@ function Builder({ data, opened, loadLevels }: { data: BuilderData; opened: Open
             onChoose={() => goTo("levels")}
           />
           <CharacterSheet sheet={sheet} step={step.id} />
-          <p class="builder-hint">Enregistré dans ce navigateur seulement : rien n'est envoyé. Les bonus conditionnels des dons et héritages ne sont pas calculés.</p>
+          <p class="builder-hint">Rien n'est envoyé sur internet : le personnage reste dans ce navigateur. Les bonus conditionnels des dons et héritages ne sont pas calculés.</p>
         </aside>
       </div>
 

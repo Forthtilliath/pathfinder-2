@@ -1,14 +1,13 @@
-/** Equipment and final touches. */
+/** Equipment: money, runes and the shop. */
 import { useMemo, useState } from "preact/hooks";
-import { MAX_EARNED, MAX_QUANTITY, TEXT_LIMITS } from "../../lib/builder/draft";
+import { MAX_EARNED, MAX_QUANTITY } from "../../lib/builder/draft";
 import { chosenOptions, favoredWeapons, pick } from "../../lib/builder/rules";
 import { buildSheet, formatMoney } from "../../lib/builder/sheet";
-import { stepIssues, type StepId, visibleSteps } from "../../lib/builder/steps";
 import { weaponRank } from "../../lib/builder/strikes";
 import { classRanks } from "../../lib/builder/levels";
 import type { ItemOption, Rune } from "../../lib/builder/types";
 import type { StepProps } from "./context";
-import { ChoiceRow, DeityField, TextField } from "./fields";
+import { ChoiceRow } from "./fields";
 import OptionPicker from "./OptionPicker";
 
 type Shelf = "weapon" | "armor" | "shield" | "gear";
@@ -77,7 +76,7 @@ export function EquipmentStep({ draft, data, ix, update }: StepProps) {
               </select>
             </label>
           ))}
-          <p class="builder-hint">Les runes d'arme s'appliquent à toutes vos attaques, sauf aux bombes. Notez les autres objets magiques aux finitions.</p>
+          <p class="builder-hint">Les runes d'arme s'appliquent à toutes vos attaques, sauf aux bombes. Notez les autres objets magiques à l'étape « Détails ».</p>
         </div>
       )}
       <ChoiceRow legend="Rayon" options={SHELVES} value={shelf} onChange={(v) => v && setShelf(v)} />
@@ -139,63 +138,6 @@ export function EquipmentStep({ draft, data, ix, update }: StepProps) {
           <OptionPicker title="Matériel" options={options} selected={draft.gear.map((g) => g.id)} max={null} onChange={setGear} />
         </>
       )}
-    </>
-  );
-}
-
-export function FinishStep({ draft, data, ix, update, goTo }: StepProps & { goTo: (step: StepId) => void }) {
-  const cls = pick(ix.classes, draft.classId);
-  const intelligence = buildSheet(draft, ix).attributes.find((a) => a.id === "int")?.mod ?? 0;
-  const missing = visibleSteps(draft, ix).flatMap((s) => stepIssues(s.id, draft, ix).map((text) => ({ step: s, text })));
-  return (
-    <>
-      {missing.length > 0 ? (
-        <section class="builder-missing">
-          <h3>Il reste à faire</h3>
-          <ul>
-            {missing.map((m) => (
-              <li key={m.text}>
-                <button type="button" onClick={() => goTo(m.step.id)}>
-                  {m.step.label}
-                </button>{" "}
-                {m.text}
-              </li>
-            ))}
-          </ul>
-          <p class="builder-hint">Vous pouvez quand même télécharger la feuille et la compléter au crayon.</p>
-        </section>
-      ) : (
-        <p class="builder-note">Votre personnage est complet. Vous pouvez télécharger sa feuille.</p>
-      )}
-      <div class="builder-fields">
-        {!cls?.needsDeity && <DeityField draft={draft} data={data} update={update} />}
-        <TextField
-          label="Langues"
-          placeholder="Commun, nain…"
-          hint={`Celles de votre ascendance${intelligence > 0 ? `, plus ${intelligence} au choix grâce à votre Intelligence` : ""}.`}
-          value={draft.languages}
-          max={TEXT_LIMITS.languages}
-          onInput={(languages) => update({ languages })}
-        />
-        <TextField
-          label="Apparence et personnalité"
-          multiline
-          value={draft.appearance}
-          max={TEXT_LIMITS.appearance}
-          onInput={(appearance) => update({ appearance })}
-        />
-        <TextField label="Notes" multiline value={draft.notes} max={TEXT_LIMITS.notes} onInput={(notes) => update({ notes })} />
-      </div>
-      <details class="builder-extra" open={draft.extraFeats.length > 0}>
-        <summary>Ajouter un don offert par un héritage ou une option de classe</summary>
-        <OptionPicker
-          title="Dons supplémentaires"
-          options={data.feats}
-          selected={draft.extraFeats}
-          max={null}
-          onChange={(extraFeats) => update({ extraFeats })}
-        />
-      </details>
     </>
   );
 }

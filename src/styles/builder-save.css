@@ -1,0 +1,101 @@
+/* ------------------------------------------------------------------ */
+/* Character builder: save status and spells already given             */
+/* ------------------------------------------------------------------ */
+
+.save-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--rule);
+  background: var(--surface);
+  font-family: var(--sans);
+}
+
+.save-status[data-state="saved"],
+.builder-kept {
+  border-left: 4px solid var(--uncommon);
+}
+
+.save-status[data-state="failed"] {
+  border-left-color: var(--warning);
+}
+
+.save-text {
+  flex: 1 1 20rem;
+  margin: 0;
+}
+
+.save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.save-confirm {
+  margin: 0;
+  font-weight: 700;
+  color: var(--uncommon);
+}
+
+.save-confirm:empty {
+  display: none;
+}
+
+.builder-given {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--uncommon);
+  background: var(--surface);
+}
+
+/* Checklist: what is done, what is not. */
+.done-list {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  font-family: var(--sans);
+}
+
+.done-list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.done-list li::before {
+  content: "○" / "";
+  flex: none;
+  width: 1.2rem;
+  font-weight: 700;
+  color: var(--warning);
+}
+
+.done-list li[data-done="true"]::before {
+  content: "✓" / "";
+  color: var(--uncommon);
+}
+
+.done-list button {
+  font: inherit;
+  font-weight: 700;
+  color: var(--link);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.done-list small {
+  display: block;
+  color: var(--ink-muted);
+}
+
+.builder-note[data-complete="true"] {
+  border-left: 4px solid var(--uncommon);
+}
