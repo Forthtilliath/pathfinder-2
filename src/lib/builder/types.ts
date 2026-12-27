@@ -150,6 +150,8 @@ export interface DeityOption {
   id: string;
   name: string;
   skill?: string;
+  /** Favored weapons, "Arc long" and "Arc court" for a few deities. */
+  weapons: { id: string; name: string }[];
 }
 
 export interface SkillDef {
@@ -202,7 +204,6 @@ export interface Draft {
   armor: string | null;
   shield: string | null;
   weapons: string[];
-  favoredWeapon: string | null;
   gear: { id: string; quantity: number }[];
   extraFeats: string[];
   languages: string;

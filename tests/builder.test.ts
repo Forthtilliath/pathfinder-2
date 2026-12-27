@@ -141,6 +141,12 @@ describe("rules", () => {
     expect(priest("pretre-combattant").ac - priest("pretre-cloitre").ac).toBe(3);
   });
 
+  it("trains a cleric in the favored weapon of their deity", () => {
+    const trained = (classId: string, deity: string) => buildSheet(make({ classId, deity, weapons: ["cimeterre"] }), ix).strikes[0].trained;
+    expect([trained("pretre", "sarenrae"), trained("pretre", "abadar"), trained("magicien", "sarenrae")]).toEqual([true, false, false]);
+    expect(data.deities.filter((d) => d.weapons.some((w) => !w.name)).map((d) => d.id)).toEqual([]);
+  });
+
   it("never puts two boosts of one group on the same attribute", () => {
     const open = parseSlots("libre")[0];
     expect(fitBoosts([["con"], ["wis"], open], [null, null, "con"])).toEqual(["con", "wis", null]);

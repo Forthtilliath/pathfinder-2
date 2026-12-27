@@ -8,7 +8,7 @@ import type { Entry } from "../types.ts";
 import { attributeByName, parseAttributes, parseSlots } from "./attributes.ts";
 import { buildClasses } from "./build-classes.ts";
 import { fact, factHtml, option, relatedFeats } from "./entry-options.ts";
-import { ARMOR_CATEGORIES, linkedSkills, parseBulk, parseMetres, parsePrice, stripTags, WEAPON_CATEGORIES } from "./parse.ts";
+import { ARMOR_CATEGORIES, linkedItems, linkedSkills, parseBulk, parseMetres, parsePrice, stripTags, WEAPON_CATEGORIES } from "./parse.ts";
 import type {
   AncestryOption,
   BackgroundOption,
@@ -178,7 +178,7 @@ function items(): ItemOption[] {
 
 const deities = (): DeityOption[] =>
   entries("deities")
-    .map((e) => ({ id: e.id, name: e.name.value, skill: linkedSkills(factHtml(e, "Compétence divine") ?? "")[0] }))
+    .map((e) => ({ id: e.id, name: e.name.value, skill: linkedSkills(factHtml(e, "Compétence divine") ?? "")[0], weapons: linkedItems(factHtml(e, "Arme de prédilection") ?? "") }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 
 const skills = (): SkillDef[] =>
