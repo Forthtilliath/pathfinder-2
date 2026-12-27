@@ -1,11 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildData } from "../src/lib/builder/build-data.ts";
 import { buildLevelData } from "../src/lib/builder/build-levels.ts";
+import { findEntry } from "../src/lib/data.ts";
+import { OPEN_FEATS } from "../src/lib/builder/gifts.ts";
 import { CLASS_CASTING } from "../src/lib/builder/class-rules.ts";
 import { emptyDraft, parseDraft } from "../src/lib/builder/draft.ts";
 import { addExperience, emptyLevel, spellSlots } from "../src/lib/builder/levels.ts";
 import { createPdf, pdfFileName } from "../src/lib/builder/pdf.ts";
-import { indexData, reconcile, type RulesIndex, takenFeats, withLevels } from "../src/lib/builder/rules.ts";
+import { indexData, reconcile, extraFeatLimit, givenFeats, type RulesIndex, takenFeats, withLevels } from "../src/lib/builder/rules.ts";
 import { buildSheet } from "../src/lib/builder/sheet.ts";
 import { levelMissing, stepIssues, visibleSteps } from "../src/lib/builder/steps.ts";
 import type { BuilderData, Draft, LevelChoices } from "../src/lib/builder/types.ts";
@@ -149,10 +151,57 @@ describe("spells by level", () => {
   });
 });
 
+describe("spells beyond the picks", () => {
+  const animist = (changes: Partial<Draft> = {}) =>
+    make({ classId: "animiste", choices: { apparitions: ["avant-garde-des-eaux-rugissantes", "berger-des-vents-erratiques"] }, ...changes });
+
+  it("adds the spells of the apparitions, up to the ranks reached", () => {
+    const first = buildSheet(animist(), ix).spells!;
+    expect(first.givenCantrips).toEqual(["Aspersion réveillante", "Bourrasque tranchante"]);
+    expect(first.ranks.map((r) => r.given)).toEqual([["Poussée hydraulique", "Vent arrière"]]);
+    expect(buildSheet(animist({ level: 3 }), ix).spells!.ranks[1].given).toEqual(["Brume", "Brise propulsive"]);
+  });
+
+  it("finds the spells of every apparition, bloodline and mystery", () => {
+    for (const [classId, group] of [["animiste", "apparitions"], ["ensorceleur", "lignage"], ["oracle", "mystere"]])
+      for (const option of data.classes.find((c) => c.id === classId)!.groups.find((g) => g.id === group)!.options) expect(option.spells?.length, option.id).toBeGreaterThan(3);
+  });
+
+  it("asks to remove the spells above the limit, extra ones aside", () => {
+    const cantrips = data.spells.filter((s) => s.cantrip && s.traditions.includes("Divine")).slice(0, 3).map((s) => s.id);
+    expect(stepIssues("spells", animist({ cantrips }), ix)).toContain("Retirez 1 tour de magie.");
+    const moved = animist({ cantrips: cantrips.slice(0, 2), extraSpells: cantrips.slice(2) });
+    expect(stepIssues("spells", moved, ix)).toEqual(["Choisissez encore 1 sort de rang 1."]);
+    expect(buildSheet(moved, ix).spells!.givenCantrips).toHaveLength(3);
+  });
+});
+
+describe("extra feats", () => {
+  it("gives the named feats of the choices once their level comes", () => {
+    const shaman = (level: number) => givenFeats(make({ classId: "animiste", choices: { pratique: ["chaman"] }, level }), ix).map((f) => f.id);
+    expect([shaman(1), shaman(2)]).toEqual([["familier-spirituel-animiste"], ["familier-spirituel-animiste", "familier-ameliore"]]);
+  });
+
+  it("counts the feats left to pick, and those of the GM once stated", () => {
+    const human = make({ ancestry: "humain", heritage: "humain-polyvalent", classId: "roublard" });
+    expect(extraFeatLimit(human, ix)).toBe(2);
+    expect(stepIssues("extras", human, ix)).toEqual(["Indiquez combien de dons votre MJ vous accorde, ou « Aucun ».", "Choisissez encore 2 dons."]);
+    expect(stepIssues("extras", make({ classId: "moine", bonusFeats: 0 }), ix)).toEqual([]);
+    expect(stepIssues("extras", make({ classId: "moine", bonusFeats: 0, extraFeats: ["assurance"] }), ix)).toHaveLength(1);
+  });
+
+  it("only names entries that exist", () => {
+    for (const key of Object.keys(OPEN_FEATS)) {
+      const [collection, id] = key.split("/");
+      expect(findEntry(collection as "heritages" | "classFeatures", id), key).toBeDefined();
+    }
+  });
+});
+
 describe("saved levels", () => {
   it("reads a draft saved before the levels", () => {
-    const { level, xp, levels, weaponGroup, runes, earned, ...old } = emptyDraft();
-    expect(parseDraft(old)).toEqual({ ...old, level, xp, levels, weaponGroup, runes, earned });
+    const { bonusFeats, extraSpells, level, xp, levels, weaponGroup, runes, earned, ...old } = emptyDraft();
+    expect(parseDraft(old)).toEqual({ ...old, bonusFeats, extraSpells, level, xp, levels, weaponGroup, runes, earned });
   });
 
   it.each([
@@ -163,6 +212,8 @@ describe("saved levels", () => {
     ["save", { levels: { 2: { ...emptyLevel(), save: "luck" } } }],
     ["runes", { runes: { attack: 4, striking: 0, armor: 0, resilient: 0 } }],
     ["money", { earned: -1 }],
+    ["bonus feats", { bonusFeats: 11 }],
+    ["extra spell", { extraSpells: ["<b>"] }],
   ])("refuses a wrong %s", (_label, changes) => {
     expect(parseDraft({ ...emptyDraft(), ...changes })).toBeNull();
   });
