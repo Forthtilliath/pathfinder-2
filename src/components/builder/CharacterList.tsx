@@ -86,7 +86,7 @@ export default function CharacterList({ ancestries, classes }: Props) {
     apply(() => writeCharacters(localStorage, list), `${plural(list.length)} importé${list.length > 1 ? "s" : ""}.`);
   };
 
-  const summary = ({ draft }: SavedCharacter) => [draft.ancestry && ancestries[draft.ancestry], draft.classId && classes[draft.classId], "niveau 1"].filter(Boolean).join(" · ");
+  const summary = ({ draft }: SavedCharacter) => [draft.ancestry && ancestries[draft.ancestry], draft.classId && classes[draft.classId], `niveau ${draft.level}`, draft.xp > 0 && `${draft.xp} PX`].filter(Boolean).join(" · ");
 
   return (
     <div class="portfolio">

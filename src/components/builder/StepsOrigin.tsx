@@ -26,7 +26,7 @@ export function ConceptStep({ draft, update }: StepProps) {
 
 export function AncestryStep({ draft, data, ix, update }: StepProps) {
   const heritages = data.heritages.filter((h) => !h.ancestry || h.ancestry === draft.ancestry);
-  const feats = ancestryFeatIds(draft, ix).flatMap((id) => ix.feats.get(id) ?? []);
+  const feats = ancestryFeatIds(draft, ix).flatMap((id) => ix.feats.get(id) ?? []).filter((f) => f.level === 1);
   return (
     <>
       <OptionPicker title="Ascendance" options={data.ancestries} selected={one(draft.ancestry)} onChange={([ancestry]) => update({ ancestry })} />
@@ -97,7 +97,7 @@ export function ClassStep({ draft, data, ix, update }: StepProps) {
             <OptionPicker
               key={`${cls.id}-feat`}
               title="Don de classe"
-              options={cls.feats.flatMap((id) => ix.feats.get(id) ?? [])}
+              options={cls.feats.flatMap((id) => ix.feats.get(id) ?? []).filter((f) => f.level === 1)}
               selected={one(draft.classFeat)}
               onChange={([classFeat]) => update({ classFeat })}
             />
