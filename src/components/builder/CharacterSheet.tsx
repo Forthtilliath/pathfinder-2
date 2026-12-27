@@ -25,9 +25,19 @@ function Field({ label, value }: { label: string; value?: string }) {
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: string | number | null; note?: string }) {
+const EMBLEMS = {
+  heart: "M35 62 C12 46 0 34 0 18 C0 6 9 0 17 0 C25 0 32 5 35 12 C38 5 45 0 53 0 C61 0 70 6 70 18 C70 34 58 46 35 62 Z",
+  shield: "M3 5 Q19 8 35 0 Q51 8 67 5 L67 30 Q65 52 35 62 Q5 52 3 30 Z",
+};
+
+function Stat({ label, value, note, emblem }: { label: string; value: string | number | null; note?: string; emblem?: keyof typeof EMBLEMS }) {
   return (
-    <div class="sheet-stat">
+    <div class="sheet-stat" data-emblem={emblem}>
+      {emblem && (
+        <svg viewBox="-2 -2 74 66" aria-hidden="true" focusable="false">
+          <path d={EMBLEMS[emblem]} />
+        </svg>
+      )}
       <dt>{label}</dt>
       <dd>
         <strong>{value ?? <Blank />}</strong>
@@ -74,8 +84,8 @@ export default function CharacterSheet({ sheet: s, step }: { sheet: Sheet; step:
       </dl>
 
       <dl class="sheet-stats">
-        <Stat label="Points de vie" value={s.hp} />
-        <Stat label="Classe d'armure" value={s.ac} note={s.shield && `+${s.shield.ac} bouclier levé`} />
+        <Stat label="Points de vie" emblem="heart" value={s.hp} />
+        <Stat label="Classe d'armure" emblem="shield" value={s.ac} note={s.shield && `+${s.shield.ac} bouclier levé`} />
         <Stat label="Vitesse" value={s.speed === null ? null : formatMetres(s.speed)} />
         {s.classDc !== null && <Stat label="DD de classe" value={s.classDc} />}
         {s.spellDc !== null && <Stat label="DD des sorts" value={s.spellDc} note={s.spellAttack === null ? undefined : `attaque ${signed(s.spellAttack)}`} />}
@@ -119,7 +129,7 @@ export default function CharacterSheet({ sheet: s, step }: { sheet: Sheet; step:
         </ul>
       </Part>
 
-      <Part title="Dons et aptitudes" active={["ancestry", "background", "class", "levels", "finish"].includes(step)}>
+      <Part title="Dons et aptitudes" active={["ancestry", "background", "class", "levels", "extras"].includes(step)}>
         {s.feats.length + s.features.length === 0 ? (
           <Blank />
         ) : (
@@ -142,12 +152,12 @@ export default function CharacterSheet({ sheet: s, step }: { sheet: Sheet; step:
       {s.spells && (
         <Part title={`Sorts ${s.spells.mode}`} active={step === "spells"}>
           <p>
-            <strong>Tours de magie</strong> : {s.spells.cantrips.join(", ") || <Blank />}
+            <strong>Tours de magie</strong> : {[...s.spells.cantrips, ...s.spells.givenCantrips].join(", ") || <Blank />}
           </p>
           {s.spells.ranks.map((r) => (
             <p key={r.rank}>
               <strong>Rang {r.rank}</strong>
-              {r.slots > 0 && ` (${r.slots} par jour)`} : {r.names.join(", ") || <Blank />}
+              {r.slots > 0 && ` (${r.slots} par jour)`} : {[...r.names, ...r.given].join(", ") || <Blank />}
             </p>
           ))}
         </Part>
