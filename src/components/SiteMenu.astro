@@ -23,6 +23,7 @@ const current = (href: string) => (href === here ? "page" : href === sectionHref
 const groups = navGroups(pageCount);
 const shortcuts = COLLECTIONS.filter((c) => c.nav && pageCount(c.path) > 0).map((c) => ({ href: `/${c.path}/`, title: c.title }));
 const BUILDER_PATH = "/creer-un-personnage/";
+const CHARACTERS_PATH = "/mes-personnages/";
 const formatCount = (n: number) => n.toLocaleString("fr-FR");
 ---
 
@@ -47,6 +48,7 @@ const formatCount = (n: number) => n.toLocaleString("fr-FR");
   <div id="site-menu" class="mega-menu" popover>
     <p class="mega-menu-action">
       <a href={BUILDER_PATH} aria-current={current(BUILDER_PATH)}>Créer un personnage</a>
+      <a href={CHARACTERS_PATH} aria-current={current(CHARACTERS_PATH)}>Mes personnages</a>
     </p>
     <div class="mega-menu-groups">
       {

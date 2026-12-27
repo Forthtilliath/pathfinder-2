@@ -1,38 +1,45 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { emptyDraft, parseDraft } from "../../lib/builder/draft";
+import { emptyDraft } from "../../lib/builder/draft";
+import { isCharacterId, migrateLegacyDraft, newId, readCharacter, writeCharacter } from "../../lib/builder/portfolio";
 import { indexData, reconcile } from "../../lib/builder/rules";
 import { buildSheet, type Sheet } from "../../lib/builder/sheet";
 import { stepIssues, type StepId, visibleSteps } from "../../lib/builder/steps";
 import type { BuilderData, Draft } from "../../lib/builder/types";
 import CharacterSheet from "./CharacterSheet";
 import type { StepProps } from "./context";
+import { downloadFile } from "./download";
 import { EquipmentStep, FinishStep } from "./StepsEnd";
 import { AttributesStep, SkillsStep, SpellsStep } from "./StepsNumbers";
 import { AncestryStep, BackgroundStep, ClassStep, ConceptStep } from "./StepsOrigin";
 
-const STORAGE_KEY = "pf2-personnage";
 const DATA_URL = "/createur/donnees.json";
 
-/** Saved draft of this browser; `rejected` when something is stored but not usable. */
-function readSaved(): { draft: Draft; rejected: boolean } {
+interface Opened {
+  id: string;
+  draft: Draft;
+  /** Why the requested character could not be opened. */
+  notice?: string;
+}
+
+/** The character named in the address (?id=…), or a new one. */
+function openCharacter(): Opened {
+  const blank = (notice?: string): Opened => ({ id: newId(), draft: emptyDraft(), notice });
+  const id = new URLSearchParams(location.search).get("id");
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return { draft: emptyDraft(), rejected: false };
-    const draft = parseDraft(JSON.parse(raw));
-    return { draft: draft ?? emptyDraft(), rejected: draft === null };
+    migrateLegacyDraft(localStorage);
+    if (id === null) return blank();
+    const saved = isCharacterId(id) ? readCharacter(localStorage, id) : null;
+    if (saved === null) return blank("Ce personnage n'est pas dans ce navigateur : vous partez d'une feuille vierge.");
+    if (saved === "unreadable") return blank("L'enregistrement de ce personnage est illisible : vous partez d'une feuille vierge.");
+    return { id, draft: saved.draft };
   } catch {
-    return { draft: emptyDraft(), rejected: true };
+    return blank();
   }
 }
 
 async function downloadPdf(sheet: Sheet) {
   const { createPdf, pdfFileName } = await import("../../lib/builder/pdf");
-  const url = URL.createObjectURL(new Blob([await createPdf(sheet)], { type: "application/pdf" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = pdfFileName(sheet);
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  downloadFile(await createPdf(sheet), "application/pdf", pdfFileName(sheet));
 }
 
 export default function CharacterBuilder() {
@@ -51,19 +58,27 @@ export default function CharacterBuilder() {
 
 function Builder({ data }: { data: BuilderData }) {
   const ix = useMemo(() => indexData(data), [data]);
-  const saved = useMemo(readSaved, []);
-  const [draft, setDraft] = useState<Draft>(() => reconcile(saved.draft, ix));
+  const opened = useMemo(openCharacter, []);
+  const [draft, setDraft] = useState<Draft>(() => reconcile(opened.draft, ix));
   const [stepId, setStepId] = useState<StepId>("concept");
   const [view, setView] = useState<"steps" | "sheet">("steps");
   const [pdfState, setPdfState] = useState<"idle" | "busy" | "failed">("idle");
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  const changed = useRef(false);
+  const [unsaved, setUnsaved] = useState(false);
 
   useEffect(() => {
+    // Opening a character is not a change: nothing is stored until the player does something.
+    if (!changed.current) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+      writeCharacter(localStorage, { id: opened.id, updatedAt: new Date().toISOString(), draft });
+      const address = `?id=${opened.id}`;
+      if (location.search !== address) history.replaceState(history.state, "", address);
+      setUnsaved(false);
     } catch {
-      // Private browsing or full storage: the builder still works, without the saved draft.
+      // Private browsing or full storage: the builder still works, and says that nothing is kept.
+      setUnsaved(true);
     }
   }, [draft]);
 
@@ -83,7 +98,10 @@ function Builder({ data }: { data: BuilderData }) {
   const step = steps[index];
   const sheet = useMemo(() => buildSheet(draft, ix), [draft, ix]);
   const issues = stepIssues(step.id, draft, ix);
-  const update = (changes: Partial<Draft>) => setDraft((d) => reconcile({ ...d, ...changes }, ix));
+  const update = (changes: Partial<Draft>) => {
+    changed.current = true;
+    setDraft((d) => reconcile({ ...d, ...changes }, ix));
+  };
   const goTo = (id: StepId) => {
     setView("steps");
     setStepId(id);
@@ -97,11 +115,6 @@ function Builder({ data }: { data: BuilderData }) {
     } catch {
       setPdfState("failed");
     }
-  };
-  const restart = () => {
-    if (!window.confirm("Effacer ce personnage et recommencer ?")) return;
-    setDraft(emptyDraft());
-    goTo("concept");
   };
 
   const props: StepProps = { draft, data, ix, update };
@@ -119,7 +132,15 @@ function Builder({ data }: { data: BuilderData }) {
 
   return (
     <div class="builder" data-view={view}>
-      {saved.rejected && <p class="builder-note">Le personnage enregistré dans ce navigateur était illisible : il a été écarté et vous repartez d'une feuille vierge.</p>}
+      <p class="builder-links">
+        <a href="/mes-personnages/">Mes personnages</a>
+      </p>
+      {opened.notice && <p class="builder-note">{opened.notice}</p>}
+      {unsaved && (
+        <p class="builder-note" role="alert">
+          Le navigateur refuse d'enregistrer ce personnage : téléchargez son PDF avant de quitter la page.
+        </p>
+      )}
       <nav class="builder-steps" aria-label="Étapes de création">
         <ol>
           {steps.map((s, i) => {
@@ -172,9 +193,9 @@ function Builder({ data }: { data: BuilderData }) {
             <button type="button" class="builder-button primary" disabled={pdfState === "busy"} onClick={savePdf}>
               {pdfState === "busy" ? "Création du PDF…" : "Télécharger le PDF"}
             </button>
-            <button type="button" class="builder-button" onClick={restart}>
-              Recommencer
-            </button>
+            <a class="builder-button" href="/creer-un-personnage/">
+              Nouveau personnage
+            </a>
           </div>
           {pdfState === "failed" && (
             <p class="builder-note" role="alert">

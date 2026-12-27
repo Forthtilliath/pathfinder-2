@@ -71,10 +71,10 @@ test("a character is created from A to Z, kept after a reload and saved as a PDF
   expect(readFileSync(await download.path()).subarray(0, 5).toString()).toBe("%PDF-");
 });
 
-test("an unreadable saved character is set aside, with a message", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("pf2-personnage", '{"version":1,"name":42}'));
-  await page.goto(PATH);
-  await expect(page.getByText(/était illisible/)).toBeVisible();
+test("an unreadable saved character is not opened, with a message", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("pf2-personnage:0123456789abcdef", '{"version":1,"name":42}'));
+  await page.goto(`${PATH}?id=0123456789abcdef`);
+  await expect(page.getByText(/est illisible/)).toBeVisible();
   await expect(page.getByLabel("Nom du personnage")).toHaveValue("");
 });
 
