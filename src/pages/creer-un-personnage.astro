@@ -1,0 +1,16 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import CharacterBuilder from "../components/builder/CharacterBuilder.tsx";
+import "../styles/builder.css";
+import "../styles/builder-choices.css";
+import "../styles/character-sheet.css";
+---
+
+<BaseLayout
+  title="Créer un personnage"
+  description="Créez un personnage Pathfinder 2 de niveau 1 étape par étape, avec sa feuille remplie en direct et son PDF."
+>
+  <h1 class="builder-title">Créer un personnage</h1>
+  <CharacterBuilder client:load />
+  <noscript><p>La création de personnage a besoin de JavaScript.</p></noscript>
+</BaseLayout>

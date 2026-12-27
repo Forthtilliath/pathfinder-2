@@ -1,0 +1,161 @@
+/** The character sheet, redrawn after each choice. The part the current step fills in is outlined. */
+import type { ComponentChildren } from "preact";
+import { ATTRIBUTE_SHORT, signed } from "../../lib/builder/attributes";
+import { formatMetres, formatMoney, RANK_NAMES, type Rated, type Sheet } from "../../lib/builder/sheet";
+import type { StepId } from "../../lib/builder/steps";
+
+const Rank = ({ rank }: { rank: Rated["rank"] }) => (
+  <span class="sheet-rank" data-rank={rank}>
+    <span class="visually-hidden">{RANK_NAMES[rank]}</span>
+  </span>
+);
+
+const Blank = () => (
+  <span class="sheet-blank">
+    <span class="visually-hidden">à remplir</span>
+  </span>
+);
+
+function Field({ label, value }: { label: string; value?: string }) {
+  return (
+    <div class="sheet-field">
+      <dt>{label}</dt>
+      <dd>{value || <Blank />}</dd>
+    </div>
+  );
+}
+
+function Stat({ label, value, note }: { label: string; value: string | number | null; note?: string }) {
+  return (
+    <div class="sheet-stat">
+      <dt>{label}</dt>
+      <dd>
+        <strong>{value ?? <Blank />}</strong>
+        {note && <small>{note}</small>}
+      </dd>
+    </div>
+  );
+}
+
+function Part({ title, active, children }: { title: string; active: boolean; children: ComponentChildren }) {
+  return (
+    <section class="sheet-part" data-active={active}>
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+export default function CharacterSheet({ sheet: s, step }: { sheet: Sheet; step: StepId }) {
+  return (
+    <div class="sheet">
+      <header class="sheet-header" data-active={step === "concept"}>
+        <p class="sheet-name">{s.name || "Votre personnage"}</p>
+        <p class="sheet-level">Niveau 1</p>
+        {s.concept && <p class="sheet-concept">{s.concept}</p>}
+      </header>
+
+      <dl class="sheet-identity" data-active={["ancestry", "background", "class"].includes(step)}>
+        <Field label="Ascendance" value={s.ancestry} />
+        <Field label="Héritage" value={s.heritage} />
+        <Field label="Historique" value={s.background} />
+        <Field label="Classe" value={s.className} />
+      </dl>
+
+      <dl class="sheet-attributes" data-active={step === "attributes"}>
+        {s.attributes.map((a) => (
+          <div key={a.id} data-key={a.key}>
+            <dt>
+              <abbr title={a.name}>{ATTRIBUTE_SHORT[a.id]}</abbr>
+            </dt>
+            <dd>{signed(a.mod)}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <dl class="sheet-stats">
+        <Stat label="Points de vie" value={s.hp} />
+        <Stat label="Classe d'armure" value={s.ac} note={s.shield && `+${s.shield.ac} bouclier levé`} />
+        <Stat label="Vitesse" value={s.speed === null ? null : formatMetres(s.speed)} />
+        {s.classDc !== null && <Stat label="DD de classe" value={s.classDc} />}
+        {s.spellDc !== null && <Stat label="DD des sorts" value={s.spellDc} note={s.spellAttack === null ? undefined : `attaque ${signed(s.spellAttack)}`} />}
+      </dl>
+
+      <dl class="sheet-saves">
+        {[...(s.perception ? [s.perception] : []), ...s.saves].map((r) => (
+          <div key={r.name}>
+            <dt>{r.name}</dt>
+            <dd>
+              {signed(r.total)} <Rank rank={r.rank} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <Part title="Compétences" active={step === "skills"}>
+        <ul class="sheet-skills">
+          {[...s.skills, ...s.lores].map((k) => (
+            <li key={k.name} data-trained={k.rank > 0}>
+              <Rank rank={k.rank} />
+              <span>{k.name}</span>
+              <strong>{signed(k.total)}</strong>
+            </li>
+          ))}
+        </ul>
+      </Part>
+
+      <Part title="Frappes" active={step === "equipment"}>
+        <ul class="sheet-strikes">
+          {s.strikes.map((k) => (
+            <li key={k.name}>
+              <span>
+                {k.name}
+                {!k.trained && <small> (non qualifié)</small>}
+              </span>
+              <strong>{k.attacks.map(signed).join(" / ")}</strong>
+              <span class="sheet-damage">{[k.damage, k.range].filter(Boolean).join(" · ")}</span>
+            </li>
+          ))}
+        </ul>
+      </Part>
+
+      <Part title="Dons et aptitudes" active={["ancestry", "background", "class", "finish"].includes(step)}>
+        {s.feats.length + s.features.length === 0 ? (
+          <Blank />
+        ) : (
+          <ul class="sheet-list">
+            {s.choices.map((c) => (
+              <li key={c.title}>
+                <strong>{c.title}</strong> : {c.value}
+              </li>
+            ))}
+            {s.feats.map((f) => (
+              <li key={f.name + f.source}>
+                {f.name} <small>{f.source}</small>
+              </li>
+            ))}
+            {s.features.length > 0 && <li class="sheet-features">{s.features.join(", ")}</li>}
+          </ul>
+        )}
+      </Part>
+
+      {s.spells && (
+        <Part title={`Sorts ${s.spells.mode}`} active={step === "spells"}>
+          <p>
+            <strong>Tours de magie</strong> : {s.spells.cantrips.join(", ") || <Blank />}
+          </p>
+          <p>
+            <strong>Rang 1</strong> ({s.spells.slots} par jour) : {s.spells.ranked.join(", ") || <Blank />}
+          </p>
+        </Part>
+      )}
+
+      <Part title="Équipement" active={step === "equipment"}>
+        {s.equipment.length ? <p>{s.equipment.map((e) => (e.quantity > 1 ? `${e.name} × ${e.quantity}` : e.name)).join(", ")}</p> : <Blank />}
+        <p class="sheet-money">
+          Encombrement {s.bulk} · Argent {formatMoney(s.money)}
+        </p>
+      </Part>
+    </div>
+  );
+}
