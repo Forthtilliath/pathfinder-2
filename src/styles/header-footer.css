@@ -107,6 +107,12 @@
   background: rgb(0 0 0 / 0.2);
 }
 
+.mega-menu-action {
+  margin: 0 0 1.25rem;
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
 .mega-menu-groups {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
