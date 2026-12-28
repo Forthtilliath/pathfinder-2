@@ -1,0 +1,54 @@
+# Miroir de main vers GitHub (public, déployé par Vercel), après chaque fusion.
+# Secret requis dans Gitea : GH_DEPLOY_KEY.
+# Envoi SANS --force : si GitHub a divergé, l'envoi échoue au lieu d'écraser.
+
+name: Miroir GitHub
+
+on:
+  push:
+    branches: [main]
+
+env:
+  GITHUB_REPO: Forthtilliath/pathfinder-2
+
+jobs:
+  miroir:
+    name: miroir
+    runs-on: nas-host
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Récupérer main (historique complet)
+        env:
+          TOKEN: ${{ secrets.GITEA_TOKEN }}
+          SERVER: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          rm -rf repo && mkdir repo && cd repo
+          git init -q
+          git remote add origin "${SERVER%/}/${REPO}.git"
+          AUTH="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraHeader="$AUTH" fetch -q --no-tags origin '+refs/heads/main:refs/ci/head'
+          git checkout -q --detach refs/ci/head
+          git log --oneline -1
+
+      - name: Revérifier les secrets avant envoi
+        run: cd repo && gitleaks git --no-banner --redact -v .
+
+      - name: Envoyer sur GitHub
+        env:
+          GH_DEPLOY_KEY: ${{ secrets.GH_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          cd repo
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          umask 077
+          printf '%s\n' "$GH_DEPLOY_KEY" | tr -d '\r' > "$d/key"
+          # Clé d'hôte officielle de GitHub (docs.github.com, « GitHub's SSH key fingerprints »)
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$d/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $d/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$d/known_hosts -o StrictHostKeyChecking=yes"
+          git push "git@github.com:${GITHUB_REPO}.git" refs/ci/head:refs/heads/main
