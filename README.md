@@ -21,7 +21,7 @@ npm test
 | `npm run test:e2e` | Tests Playwright (`e2e/`) sur le site construit : navigation, listes filtrables, recherche Pagefind, aperçus, affichage mobile et accessibilité (axe, thèmes clair et sombre). Lancer `npm run build` avant, et `npx playwright install chromium` la première fois. |
 | `npm run verify` | Tout ce qui précède, dans l'ordre : à lancer avant de pousser. |
 
-La CI (`.github/workflows/ci.yml`) lance `npm audit` puis ces mêmes étapes sur chaque pull request vers `main` (hors brouillons et modifications de Markdown seules).
+La CI (`.gitea/workflows/ci.yml`, sur un serveur Gitea) cherche les secrets, lance `npm audit` puis ces mêmes étapes sur chaque pull request vers `main`. Le dépôt GitHub est un miroir : `main` y est envoyé après chaque fusion.
 
 Variantes de l'import :
 
