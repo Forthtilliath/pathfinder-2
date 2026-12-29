@@ -43,6 +43,15 @@ const mainBlocks = (s: Sheet): Block[] =>
           ],
         }
       : null,
+    ...s.archetypeSpells.map((a) => ({
+      title: `Sorts ${a.mode} (${a.name.toLowerCase()})`,
+      lines: [
+        { text: [a.tradition && `Tradition ${a.tradition.toLowerCase()}`, `attaque ${signed(a.attack)}`, `DD ${a.dc}`].filter(Boolean).join(", "), muted: true },
+        { text: "Tours de magie", bold: true },
+        ...spellNames(a.cantrips, []),
+        ...a.ranks.flatMap((r) => [{ text: `Rang ${r.rank}`, bold: true, right: `${r.slots} par jour` }, ...spellNames(r.names, [])]),
+      ],
+    })),
     s.feats.length ? { title: "Dons", lines: s.feats.map((f) => ({ text: f.name, right: f.source, rightMuted: true })) } : null,
     s.features.length || s.choices.length || s.classNotes
       ? {
