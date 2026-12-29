@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-const PAGES = ["/", "/sorts/", "/sorts/boule-de-feu/", "/classes/guerrier/", "/creatures/", "/etats/effraye/", "/sources/"];
+const PAGES = ["/", "/sorts/", "/sorts/boule-de-feu/", "/classes/guerrier/", "/creatures/", "/etats/effraye/", "/sources/", "/exemples-de-personnages/", "/exemples-de-personnages/magicien/"];
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 async function violations(page: Page, include?: string) {

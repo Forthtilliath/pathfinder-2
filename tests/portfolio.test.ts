@@ -124,3 +124,19 @@ describe("character files", () => {
     expect(exportFileName([good, copy])).toMatch(/^personnages-pathfinder-2-\d{4}-\d{2}-\d{2}\.json$/);
   });
 });
+
+describe("notes by level", () => {
+  const file = (draft: object) => JSON.stringify({ ...JSON.parse(exportCharacters([character("Kyra")])), characters: [{ ...character("Kyra"), draft }] });
+
+  it("accepts a character saved before they existed", () => {
+    const older: Partial<ReturnType<typeof emptyDraft>> = emptyDraft();
+    delete older.journal;
+    const result = parseFile(file(older));
+    expect(result.ok && result.characters[0].draft.journal).toEqual({});
+  });
+
+  it("refuses the whole file for one bad note", () => {
+    for (const journal of [{ 0: "x" }, { 21: "x" }, { a: "x" }, { 1: 3 }, { 1: "x".repeat(1001) }, [], "x", null]) expect(parseFile(file({ ...emptyDraft(), journal })).ok, JSON.stringify(journal)?.slice(0, 30)).toBe(false);
+    expect(parseFile(file({ ...emptyDraft(), journal: { 1: "Une taverne.", 20: "Un dieu." } })).ok).toBe(true);
+  });
+});

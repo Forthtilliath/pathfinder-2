@@ -8,6 +8,7 @@ test.describe("navigation", () => {
     const sections = page.getByRole("region", { name: "Parcourir" }).getByRole("link");
     expect(await sections.count()).toBeGreaterThan(10);
     await expect(sections.filter({ hasText: "États" })).toHaveAttribute("href", "/etats/");
+    await expect(page.getByRole("contentinfo").getByRole("link", { name: "Dungeons & Dragons 5 en français" })).toHaveAttribute("href", "https://dnd-5.vercel.app/");
   });
 
   test("main navigation leads to a list and marks it as current", async ({ page }) => {
