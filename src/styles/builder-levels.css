@@ -94,3 +94,44 @@
 .equipment-gains .builder-hint {
   grid-column: 1 / -1;
 }
+.progression {
+  margin: 2rem 0;
+}
+
+.level-step {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.level-step .level-step {
+  margin-left: 1rem;
+}
+
+.level-step summary {
+  font-family: var(--sans);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.level-step summary small {
+  margin-left: 0.6rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.level-gains {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+/* The choices of an archetype, under its dedication feat or among the spells. */
+.archetype {
+  margin: 1.25rem 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--rule);
+}
+
+.archetype > h3 {
+  margin-top: 0;
+}

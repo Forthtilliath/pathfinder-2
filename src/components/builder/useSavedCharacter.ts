@@ -1,5 +1,5 @@
 /** Opens a character of this browser and stores it again after each change. */
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { emptyDraft } from "../../lib/builder/draft";
 import { isCharacterId, migrateLegacyDraft, newId, readCharacter, type SavedCharacter, writeCharacter } from "../../lib/builder/portfolio";
 import type { Draft } from "../../lib/builder/types";
@@ -56,7 +56,8 @@ export function useSavedCharacter(opened: Opened, draft: Draft) {
     }
   };
 
-  useEffect(() => {
+  // Right after rendering, not after painting: leaving the page at once loses nothing.
+  useLayoutEffect(() => {
     // Opening a character is not a change: nothing is stored until the player does something.
     if (changed.current) save();
   }, [draft]);

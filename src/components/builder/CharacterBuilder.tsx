@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { exportCharacters, exportFileName } from "../../lib/builder/exchange";
+import { BUILDER_PATH } from "../../lib/builder/links";
 import { indexData, reconcile, withLevels } from "../../lib/builder/rules";
-import { buildSheet, type Sheet } from "../../lib/builder/sheet";
+import { buildSheet } from "../../lib/builder/sheet";
 import { stepIssues, type StepId, visibleSteps } from "../../lib/builder/steps";
 import type { BuilderData, Draft, LevelData } from "../../lib/builder/types";
 import CharacterSheet from "./CharacterSheet";
 import type { StepProps } from "./context";
-import { downloadFile } from "./download";
+import { downloadFile, downloadPdf } from "./download";
 import LevelBar from "./LevelBar";
 import SaveStatus from "./SaveStatus";
 import { LevelsStep } from "./StepLevels";
@@ -30,11 +31,6 @@ const fetchJson = async <T,>(url: string): Promise<T> => {
 
 /** Level data is needed as soon as a draft holds choices made above level 1: without it they would look invalid. */
 const usesLevels = (d: Draft) => d.level > 1 || Object.keys(d.levels).length > 0;
-
-async function downloadPdf(sheet: Sheet) {
-  const { createPdf, pdfFileName } = await import("../../lib/builder/pdf");
-  downloadFile(await createPdf(sheet), "application/pdf", pdfFileName(sheet));
-}
 
 export default function CharacterBuilder() {
   const [data, setData] = useState<BuilderData | null>(null);
@@ -227,7 +223,7 @@ function Builder({ data, opened, loadLevels }: { data: BuilderData; opened: Open
             <button type="button" class="builder-button primary" disabled={pdfState === "busy"} onClick={savePdf}>
               {pdfState === "busy" ? "Création du PDF…" : "Télécharger le PDF"}
             </button>
-            <a class="builder-button" href="/creer-un-personnage/">
+            <a class="builder-button" href={BUILDER_PATH}>
               Nouveau personnage
             </a>
           </div>

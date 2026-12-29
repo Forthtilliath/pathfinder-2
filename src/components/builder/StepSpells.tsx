@@ -3,6 +3,8 @@ import { useMemo, useState } from "preact/hooks";
 import { maxSpellRank, spellSlots, spellsToPick } from "../../lib/builder/levels";
 import { chosenOptions, givenSpells, givenTradition, pick } from "../../lib/builder/rules";
 import { type SpellOption, TRADITIONS } from "../../lib/builder/types";
+import { dedications } from "../../lib/builder/dedications";
+import ArchetypeSpells from "./ArchetypeSpells";
 import type { StepProps } from "./context";
 import { ChoiceRow } from "./fields";
 import OptionPicker from "./OptionPicker";
@@ -16,7 +18,21 @@ const Given = ({ names }: { names: string[] }) =>
 
 const withRank = (s: SpellOption): SpellOption => ({ ...s, meta: [s.cantrip ? "Tour de magie" : `Rang ${s.rank}`, s.meta].filter(Boolean).join(" · ") });
 
-export function SpellsStep({ draft, data, ix, update }: StepProps) {
+/** The spells of the class, then those of each archetype. */
+export function SpellsStep(props: StepProps) {
+  return (
+    <>
+      <ClassSpells {...props} />
+      {dedications(props.draft)
+        .filter((ded) => ded.rule.casting)
+        .map((ded) => (
+          <ArchetypeSpells key={ded.id} ded={ded} {...props} />
+        ))}
+    </>
+  );
+}
+
+function ClassSpells({ draft, data, ix, update }: StepProps) {
   const cls = pick(ix.classes, draft.classId);
   const [rankPicked, setRank] = useState(1);
   const highest = maxSpellRank(draft.level);

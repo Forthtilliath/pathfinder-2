@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { dedications } from "../../lib/builder/dedications";
 import { asCopies, exportCharacters, exportFileName, MAX_FILE_BYTES, parseFile } from "../../lib/builder/exchange";
+import { BUILDER_PATH, EXAMPLES_PATH } from "../../lib/builder/links";
 import { deleteCharacter, duplicate, migrateLegacyDraft, type Portfolio, readPortfolio, type SavedCharacter, writeCharacter, writeCharacters } from "../../lib/builder/portfolio";
 import { downloadFile } from "./download";
 import ImportReview, { formatDate, nameOf } from "./ImportReview";
 
-const BUILDER_PATH = "/creer-un-personnage/";
 const STORAGE_ERROR = "Le navigateur a refusé d'enregistrer : son espace est plein ou le stockage est désactivé.";
 
 interface Props {
@@ -86,13 +87,20 @@ export default function CharacterList({ ancestries, classes }: Props) {
     apply(() => writeCharacters(localStorage, list), `${plural(list.length)} importé${list.length > 1 ? "s" : ""}.`);
   };
 
-  const summary = ({ draft }: SavedCharacter) => [draft.ancestry && ancestries[draft.ancestry], draft.classId && classes[draft.classId], `niveau ${draft.level}`, draft.xp > 0 && `${draft.xp} PX`].filter(Boolean).join(" · ");
+  const archetypes = ({ draft }: SavedCharacter) => dedications(draft).map((ded) => `archétype ${classes[ded.rule.classId]?.toLowerCase()}`);
+  const summary = (saved: SavedCharacter) => {
+    const { draft } = saved;
+    return [draft.ancestry && ancestries[draft.ancestry], draft.classId && [classes[draft.classId], ...archetypes(saved)].join(", "), `niveau ${draft.level}`, draft.xp > 0 && `${draft.xp} PX`].filter(Boolean).join(" · ");
+  };
 
   return (
     <div class="portfolio">
       <div class="portfolio-tools">
         <a class="builder-button primary" href={BUILDER_PATH}>
           Nouveau personnage
+        </a>
+        <a class="builder-button" href={EXAMPLES_PATH}>
+          Voir des exemples
         </a>
         <button type="button" class="builder-button" onClick={() => fileInput.current?.click()}>
           Importer un fichier

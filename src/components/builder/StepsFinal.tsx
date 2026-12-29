@@ -1,12 +1,15 @@
 /** The last three steps: extra feats, details, then the summary. */
 import { useMemo } from "preact/hooks";
+import { dedications, isOwnDedication } from "../../lib/builder/dedications";
 import { MAX_BONUS_FEATS, TEXT_LIMITS } from "../../lib/builder/draft";
 import { extraFeatLimit, givenFeats, openFeats, pick } from "../../lib/builder/rules";
 import { buildSheet } from "../../lib/builder/sheet";
 import { progress, type StepId } from "../../lib/builder/steps";
 import type { StepProps } from "./context";
+import DedicationChoices from "./DedicationChoices";
 import { ChoiceRow, DeityField, TextField } from "./fields";
 import OptionPicker from "./OptionPicker";
+import Progression from "./Progression";
 
 const BONUS = Array.from({ length: MAX_BONUS_FEATS + 1 }, (_, n) => ({ value: String(n), label: n ? String(n) : "Aucun" }));
 const feats = (n: number) => `${n} don${n > 1 ? "s" : ""}`;
@@ -17,7 +20,7 @@ export function ExtrasStep({ draft, data, ix, update }: StepProps) {
   const limit = extraFeatLimit(draft, ix);
   const options = useMemo(() => {
     const known = new Set(given.map((f) => f.id));
-    return data.feats.filter((f) => f.level <= draft.level && (!known.has(f.id) || f.repeatable));
+    return data.feats.filter((f) => f.level <= draft.level && !isOwnDedication(f.id, draft.classId) && (!known.has(f.id) || f.repeatable));
   }, [data, draft.level, draft.heritage, draft.classId, draft.choices]);
   return (
     <>
@@ -53,6 +56,11 @@ export function ExtrasStep({ draft, data, ix, update }: StepProps) {
       {(limit > 0 || draft.extraFeats.length > 0) && (
         <OptionPicker title="Dons à choisir" hint="Vérifiez les prérequis indiqués : ils ne sont pas contrôlés." options={options} selected={draft.extraFeats} max={limit} multiple onChange={(extraFeats) => update({ extraFeats })} />
       )}
+      {dedications(draft)
+        .filter((ded) => ded.level === null)
+        .map((ded) => (
+          <DedicationChoices key={ded.id} ded={ded} draft={draft} data={data} ix={ix} update={update} />
+        ))}
     </>
   );
 }
@@ -77,7 +85,7 @@ export function DetailsStep({ draft, data, ix, update }: StepProps) {
   );
 }
 
-export function FinishStep({ draft, ix, goTo, saved, actions }: StepProps & { goTo: (step: StepId) => void; saved: boolean; actions: preact.ComponentChildren }) {
+export function FinishStep({ draft, ix, update, goTo, saved, actions }: StepProps & { goTo: (step: StepId) => void; saved: boolean; actions: preact.ComponentChildren }) {
   const steps = progress(draft, ix);
   const left = steps.filter((s) => s.missing.length).length;
   return (
@@ -115,6 +123,7 @@ export function FinishStep({ draft, ix, goTo, saved, actions }: StepProps & { go
         </p>
       )}
       {actions}
+      <Progression draft={draft} ix={ix} update={update} />
     </>
   );
 }

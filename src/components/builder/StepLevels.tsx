@@ -1,21 +1,16 @@
 /** The choices of each level gained, one level at a time. */
 import { useMemo, useState } from "preact/hooks";
 import { ATTRIBUTE_NAMES } from "../../lib/builder/attributes";
+import { dedications, openArchetypes } from "../../lib/builder/dedications";
 import { gainedLevels, groupRank, increasedSkills, LEVEL_BOOSTS, levelChoices, saveOptions } from "../../lib/builder/levels";
 import { ancestryFeatIds, featFits, type FeatSlot, increasable, pick, takenFeats, trainedSkills } from "../../lib/builder/rules";
 import { RANK_NAMES, SAVE_NAMES } from "../../lib/builder/sheet";
-import { levelMissing } from "../../lib/builder/steps";
+import { FEAT_SLOT_TITLES, levelMissing } from "../../lib/builder/steps";
 import { ATTRIBUTES, type ClassLevel, type ClassOption, type FeatOption, type LevelChoices, type RankValue } from "../../lib/builder/types";
 import { type StepProps, toggle } from "./context";
+import DedicationChoices from "./DedicationChoices";
 import { ChoiceRow } from "./fields";
 import OptionPicker from "./OptionPicker";
-
-const FEAT_SLOTS: { slot: FeatSlot; title: string }[] = [
-  { slot: "classFeat", title: "Don de classe" },
-  { slot: "ancestryFeat", title: "Don ancestral" },
-  { slot: "generalFeat", title: "Don général" },
-  { slot: "skillFeat", title: "Don de compétence" },
-];
 
 const withLevel = (f: FeatOption): FeatOption => ({ ...f, meta: [`Niveau ${f.level}`, f.meta].filter(Boolean).join(" · ") });
 
@@ -59,20 +54,22 @@ export function LevelsStep(props: StepProps) {
   );
 }
 
-function LevelPanel({ draft, ix, update, cls, gains, onChange }: StepProps & { cls: ClassOption; gains: ClassLevel; onChange: (changes: Partial<LevelChoices>) => void }) {
+function LevelPanel({ draft, data, ix, update, cls, gains, onChange }: StepProps & { cls: ClassOption; gains: ClassLevel; onChange: (changes: Partial<LevelChoices>) => void }) {
   const { level } = gains;
   const c = levelChoices(draft, level);
   const [archetypes, setArchetypes] = useState(false);
   const feats = useMemo(() => {
     const ancestry = new Set(ancestryFeatIds(draft, ix));
+    const open = openArchetypes(draft, ix);
+    const listed = (f: FeatOption) => archetypes || f.category !== "Archétype" || f.id === c.classFeat || f.archetypes?.some((a) => open.has(a));
     const list = (slot: FeatSlot) => {
       const taken = takenFeats(draft, ix, level, slot);
       return [...ix.feats.values()]
-        .filter((f) => !taken.has(f.id) && featFits(slot, f, level, cls, ancestry) && (slot !== "classFeat" || archetypes || f.category !== "Archétype" || f.id === c.classFeat))
+        .filter((f) => !taken.has(f.id) && featFits(slot, f, level, cls, ancestry) && (slot !== "classFeat" || listed(f)))
         .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name, "fr"))
         .map(withLevel);
     };
-    return Object.fromEntries(FEAT_SLOTS.map(({ slot }) => [slot, gains[slot] ? list(slot) : []])) as Record<FeatSlot, FeatOption[]>;
+    return Object.fromEntries(FEAT_SLOT_TITLES.map(({ slot }) => [slot, gains[slot] ? list(slot) : []])) as Record<FeatSlot, FeatOption[]>;
   }, [ix, level, cls, draft, archetypes]);
   const ranks = increasedSkills(draft, trainedSkills(draft, ix), level - 1);
   const groups = useMemo(() => [...new Set([...ix.items.values()].flatMap((i) => (i.weapon && i.weapon.group !== "Bombe" ? [i.weapon.group] : [])))].filter(Boolean).sort((a, b) => a.localeCompare(b, "fr")), [ix]);
@@ -122,15 +119,20 @@ function LevelPanel({ draft, ix, update, cls, gains, onChange }: StepProps & { c
           onChange={(skillIncrease) => onChange({ skillIncrease })}
         />
       )}
-      {FEAT_SLOTS.filter(({ slot }) => gains[slot]).map(({ slot, title }) => (
+      {FEAT_SLOT_TITLES.filter(({ slot }) => gains[slot]).map(({ slot, title }) => (
         <div key={slot}>
           {slot === "classFeat" && (
             <label class="builder-check">
               <input type="checkbox" checked={archetypes} onChange={(e) => setArchetypes(e.currentTarget.checked)} />
-              Montrer aussi les dons d'archétype
+              Montrer aussi les dons d'archétype, dont le multiclassage
             </label>
           )}
           <OptionPicker title={title} hint="Vérifiez les prérequis indiqués : ils ne sont pas contrôlés." options={feats[slot]} selected={c[slot] ? [c[slot]] : []} onChange={([id]) => onChange({ [slot]: id })} />
+          {dedications(draft)
+            .filter((ded) => ded.level === level && ded.id === c[slot])
+            .map((ded) => (
+              <DedicationChoices key={ded.id} ded={ded} draft={draft} data={data} ix={ix} update={update} />
+            ))}
         </div>
       ))}
       {gains.features.length > 0 && (

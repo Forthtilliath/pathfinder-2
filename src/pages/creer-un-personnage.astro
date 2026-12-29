@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import CharacterBuilder from "../components/builder/CharacterBuilder.tsx";
+import { EXAMPLES_PATH } from "../lib/builder/links";
 import "../styles/builder.css";
 import "../styles/builder-choices.css";
 import "../styles/character-sheet.css";
@@ -13,6 +14,7 @@ import "../styles/builder-save.css";
   description="Créez un personnage Pathfinder 2 étape par étape et faites-le progresser jusqu'au niveau 20, avec sa feuille remplie en direct et son PDF."
 >
   <h1 class="builder-title">Créer un personnage</h1>
+  <p>Besoin d'idées ? Regardez <a href={EXAMPLES_PATH}>des personnages déjà faits</a>.</p>
   <CharacterBuilder client:load />
   <noscript><p>La création de personnage a besoin de JavaScript.</p></noscript>
 </BaseLayout>

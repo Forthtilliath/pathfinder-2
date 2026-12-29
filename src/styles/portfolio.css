@@ -71,3 +71,20 @@
   border-radius: 6px;
   overflow-wrap: anywhere;
 }
+
+.example-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1rem 2.5rem;
+  align-items: start;
+  margin-top: 1.5rem;
+}
+
+.example-body h2 {
+  font-size: var(--step-2);
+  margin: 0 0 0.75rem;
+}
+
+.example-intro {
+  margin-bottom: 1rem;
+}

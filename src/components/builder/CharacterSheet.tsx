@@ -163,6 +163,22 @@ export default function CharacterSheet({ sheet: s, step }: { sheet: Sheet; step:
         </Part>
       )}
 
+      {s.archetypeSpells.map((a) => (
+        <Part key={a.name} title={`Sorts ${a.mode} (${a.name.toLowerCase()})`} active={step === "spells"}>
+          <p>
+            DD {a.dc}, attaque {signed(a.attack)}
+          </p>
+          <p>
+            <strong>Tours de magie</strong> : {a.cantrips.join(", ") || <Blank />}
+          </p>
+          {a.ranks.map((r) => (
+            <p key={r.rank}>
+              <strong>Rang {r.rank}</strong> ({r.slots} par jour) : {r.names.join(", ") || <Blank />}
+            </p>
+          ))}
+        </Part>
+      ))}
+
       <Part title="Équipement" active={step === "equipment"}>
         {s.equipment.length ? <p>{s.equipment.map((e) => (e.quantity > 1 ? `${e.name} × ${e.quantity}` : e.name)).join(", ")}</p> : <Blank />}
         <p class="sheet-money">
