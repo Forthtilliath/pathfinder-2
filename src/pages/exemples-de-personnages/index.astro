@@ -1,0 +1,44 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { buildData } from "../../lib/builder/build-data";
+import { buildLevelData } from "../../lib/builder/build-levels";
+import { EXAMPLES } from "../../lib/builder/examples";
+import { BUILDER_PATH, examplePath } from "../../lib/builder/links";
+import { indexData, withLevels } from "../../lib/builder/rules";
+import { buildSheet } from "../../lib/builder/sheet";
+import "../../styles/builder.css";
+import "../../styles/portfolio.css";
+
+const data = buildData();
+const ix = indexData(withLevels(data, buildLevelData(data.ancestries)));
+const examples = EXAMPLES.map(({ id, draft }) => ({ path: examplePath(id), sheet: buildSheet(draft, ix) }));
+---
+
+<BaseLayout
+  title="Exemples de personnages"
+  description="Des personnages Pathfinder 2 déjà faits, un par classe, et trois multiclassés, avec leur feuille complète et leur PDF, à consulter ou à jouer tels quels."
+>
+  <h1 class="builder-title">Exemples de personnages</h1>
+  <p>
+    Quinze personnages terminés, du niveau 1 au niveau 6, dont trois qui ont pris l'archétype d'une autre classe. Ouvrez-en un pour voir sa feuille et son
+    évolution niveau par niveau, ou pour la télécharger en PDF. Vous voulez le vôtre ? <a href={BUILDER_PATH}>Créez un personnage</a>.
+  </p>
+  <ul class="portfolio-list" aria-label="Exemples">
+    {
+      examples.map(({ path, sheet: s }) => (
+        <li>
+          <h2>
+            <a href={path}>{s.name}</a>
+          </h2>
+          <p>
+            <strong>{[s.ancestry, s.className, `niveau ${s.level}`].join(" · ")}</strong>
+          </p>
+          <p class="portfolio-concept">{s.concept}.</p>
+          <p class="builder-hint">
+            {[...s.choices.map((c) => c.value), s.background, `${s.hp} points de vie`, `CA ${s.ac}`].filter(Boolean).join(" · ")}
+          </p>
+        </li>
+      ))
+    }
+  </ul>
+</BaseLayout>

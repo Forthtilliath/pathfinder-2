@@ -1,0 +1,49 @@
+---
+import CharacterSheet from "../../components/builder/CharacterSheet.tsx";
+import LevelHistory from "../../components/builder/LevelHistory.tsx";
+import PdfButton from "../../components/builder/PdfButton.tsx";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { buildData } from "../../lib/builder/build-data";
+import { buildLevelData } from "../../lib/builder/build-levels";
+import { EXAMPLES, type Example } from "../../lib/builder/examples";
+import { BUILDER_PATH, EXAMPLES_PATH } from "../../lib/builder/links";
+import { progression } from "../../lib/builder/progression";
+import { indexData, withLevels } from "../../lib/builder/rules";
+import { buildSheet } from "../../lib/builder/sheet";
+import "../../styles/builder.css";
+import "../../styles/character-sheet.css";
+import "../../styles/builder-levels.css";
+import "../../styles/portfolio.css";
+
+export const getStaticPaths = () => EXAMPLES.map((example) => ({ params: { id: example.id }, props: { example } }));
+
+const { draft } = (Astro.props as { example: Example }).example;
+const data = buildData();
+const ix = indexData(withLevels(data, buildLevelData(data.ancestries)));
+const sheet = buildSheet(draft, ix);
+---
+
+<BaseLayout
+  title={`${sheet.name}, ${sheet.className} de niveau ${sheet.level}`}
+  description={`${sheet.concept}. Personnage d'exemple Pathfinder 2 : sa feuille complète et son évolution niveau par niveau.`}
+>
+  <h1 class="builder-title">{sheet.name}</h1>
+  <p class="example-intro">
+    Personnage d'exemple, <strong>niveau {sheet.level}</strong>, à consulter : il ne se modifie pas. Pour jouer le vôtre,{" "}
+    <a href={BUILDER_PATH}>créez un personnage</a>.
+  </p>
+  <div class="portfolio-tools">
+    <PdfButton client:load sheet={sheet} />
+    <a class="builder-button" href={EXAMPLES_PATH}>Tous les exemples</a>
+  </div>
+  <div class="example-body">
+    <section aria-labelledby="sheet-title">
+      <h2 id="sheet-title">Sa feuille</h2>
+      <CharacterSheet sheet={sheet} step="finish" />
+    </section>
+    <section aria-labelledby="history-title">
+      <h2 id="history-title">Son évolution, niveau par niveau</h2>
+      <LevelHistory steps={progression(draft, ix)} level={sheet.level} openAll />
+    </section>
+  </div>
+</BaseLayout>

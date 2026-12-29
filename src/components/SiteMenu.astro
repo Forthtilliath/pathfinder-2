@@ -6,6 +6,7 @@
  */
 import { COLLECTION_BY_NAME, COLLECTIONS } from "../lib/collections";
 import { pageCount } from "../lib/data";
+import { BUILDER_PATH, CHARACTERS_PATH, EXAMPLES_PATH } from "../lib/builder/links";
 import { navGroups } from "../lib/nav";
 import type { CollectionName } from "../lib/types";
 
@@ -22,8 +23,6 @@ const current = (href: string) => (href === here ? "page" : href === sectionHref
 
 const groups = navGroups(pageCount);
 const shortcuts = COLLECTIONS.filter((c) => c.nav && pageCount(c.path) > 0).map((c) => ({ href: `/${c.path}/`, title: c.title }));
-const BUILDER_PATH = "/creer-un-personnage/";
-const CHARACTERS_PATH = "/mes-personnages/";
 const formatCount = (n: number) => n.toLocaleString("fr-FR");
 ---
 
@@ -49,6 +48,7 @@ const formatCount = (n: number) => n.toLocaleString("fr-FR");
     <p class="mega-menu-action">
       <a href={BUILDER_PATH} aria-current={current(BUILDER_PATH)}>Créer un personnage</a>
       <a href={CHARACTERS_PATH} aria-current={current(CHARACTERS_PATH)}>Mes personnages</a>
+      <a href={EXAMPLES_PATH} aria-current={current(EXAMPLES_PATH)}>Exemples de personnages</a>
     </p>
     <div class="mega-menu-groups">
       {
