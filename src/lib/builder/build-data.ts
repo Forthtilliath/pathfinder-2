@@ -7,6 +7,7 @@ import { entries, plainText, traitName } from "../data.ts";
 import { normalize } from "../normalize.ts";
 import type { Entry } from "../types.ts";
 import { attributeByName, parseAttributes, parseSlots } from "./attributes.ts";
+import { archetypeFacts } from "./build-archetypes.ts";
 import { buildClasses } from "./build-classes.ts";
 import { fact, factHtml, option, relatedFeats } from "./entry-options.ts";
 import { ARMOR_CATEGORIES, linkedItems, linkedSkills, parseBulk, parseMetres, parsePrice, stripTags, WEAPON_CATEGORIES } from "./parse.ts";
@@ -93,6 +94,7 @@ export function feats(ids: Set<string>, above = false): FeatOption[] {
         cost: e.actionCost,
         prerequisites,
         ...(prerequisites && { meta: `Prérequis : ${prerequisites}` }),
+        ...archetypeFacts(e),
         ...(REPEATABLE.test(e.description.value) && { repeatable: true as const }),
       };
     });

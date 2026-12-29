@@ -1,5 +1,7 @@
 /** Computes the character sheet from the choices. The page and the PDF both draw this object. */
+import { archetypeLines, archetypeLores, type ArchetypeSpells, archetypeSpells, withoutTitle } from "./archetype-sheet.ts";
 import { ATTRIBUTE_NAMES, signed } from "./attributes.ts";
+import { resilienceHp } from "./dedications.ts";
 import { classRanks, gainedLevels, increasedSkills, levelChoices, proficiency, type Ranks, spellSlots } from "./levels.ts";
 import { attributeModifiers, chosenOptions, givenFeats, givenSpells, pick, type RulesIndex, trainedSkills } from "./rules.ts";
 import { type Strike, strikes } from "./strikes.ts";
@@ -55,6 +57,7 @@ export interface Sheet {
   features: string[];
   /** One line per spell rank with slots or known spells. given: by a class choice, a feat or a heritage. */
   spells?: { tradition: string; mode: string; cantrips: string[]; givenCantrips: string[]; ranks: { rank: number; slots: number; names: string[]; given: string[] }[] };
+  archetypeSpells: ArchetypeSpells[];
   equipment: { name: string; quantity: number }[];
   bulk: string;
   overloaded: boolean;
@@ -156,6 +159,7 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
   const names = (ids: string[]) => ids.flatMap((id) => ix.spells.get(id)?.name ?? []);
   const ofRank = (ids: string[], rank: number) => names(ids.filter((id) => (ix.spells.get(id)?.cantrip ? 0 : ix.spells.get(id)?.rank) === rank));
   const given = (rank: number) => [...new Set([...givenSpells(d, chosen, rank), ...ofRank(d.extraSpells, rank)])];
+  const archetypes = archetypeLines(d, ix);
 
   return {
     level: d.level,
@@ -167,16 +171,17 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
     heritage: pick(ix.heritages, d.heritage)?.name,
     background: background?.name,
     className: cls?.name,
-    choices: (cls?.groups ?? []).flatMap((g) => {
-      const value = g.options.filter((o) => d.choices[g.id]?.includes(o.id)).map((o) => o.name);
-      const list = value.join(", ");
-      // Some options repeat the title: « Lignage : Impérial ».
-      return list ? [{ title: g.title, value: list.replace(new RegExp(`^${g.title}\\s*:\\s*`), "") }] : [];
-    }),
+    choices: [
+      ...(cls?.groups ?? []).flatMap((g) => {
+        const list = g.options.filter((o) => d.choices[g.id]?.includes(o.id)).map((o) => o.name).join(", ");
+        return list ? [{ title: g.title, value: withoutTitle(g.title, list) }] : [];
+      }),
+      ...(archetypes.length ? [{ title: archetypes.length > 1 ? "Archétypes" : "Archétype", value: archetypes.join(", ") }] : []),
+    ],
     classNotes: d.classNotes.trim(),
     deity: pick(ix.deities, d.deity)?.name,
     attributes: ATTRIBUTES.map((id) => ({ id, name: ATTRIBUTE_NAMES[id], mod: mods[id], key: d.keyAttribute === id })),
-    hp: ancestry && cls ? ancestry.hp + (cls.hp + mods.con) * d.level : null,
+    hp: ancestry && cls ? ancestry.hp + (cls.hp + mods.con) * d.level + resilienceHp(d, ix) : null,
     ac: defense.ac,
     acDetail: defense.detail,
     shield: shieldItem?.shield && { name: shieldItem.name, ...shieldItem.shield },
@@ -193,7 +198,7 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
       const physical = s.attribute === "str" || s.attribute === "dex";
       return { id: s.id, attribute: s.attribute, ...rate(s.name, rank, s.attribute, physical ? checkPenalty(s.id) : 0) };
     }),
-    lores: [...(background?.lore ? [background.lore] : []), ...d.lores.map((l) => l.trim()).filter(Boolean)].map((l) => rate(l, 1, "int")),
+    lores: [...new Set([...(background?.lore ? [background.lore] : []), ...archetypeLores(d), ...d.lores.map((l) => l.trim()).filter(Boolean)])].map((l) => rate(l, 1, "int")),
     strikes: strikes(d, ix, mods, cls, chosen, ranks),
     feats: feats(d, ix),
     features: [...(cls?.features ?? []), ...gainedLevels(cls, d).flatMap((l) => l.features)].map((f) => f.name),
@@ -206,6 +211,7 @@ export function buildSheet(d: Draft, ix: RulesIndex): Sheet {
         .map((slots, i) => ({ rank: i + 1, slots, names: ofRank(d.spells, i + 1), given: given(i + 1) }))
         .filter((r) => r.slots || r.names.length || r.given.length),
     },
+    archetypeSpells: archetypeSpells(d, ix, mods, ranks),
     equipment: owned.map((o) => ({ name: o.item.name, quantity: o.quantity })),
     bulk: `${Math.floor(bulk / 10)}${bulk % 10 ? ` + ${bulk % 10} L` : ""} / ${5 + mods.str}`,
     overloaded: Math.floor(bulk / 10) > 5 + mods.str,

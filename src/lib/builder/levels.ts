@@ -1,6 +1,7 @@
 /** What each level brings: proficiency ranks, attribute boosts, skill increases, spell slots and experience. */
 import type { RankKey } from "../types.ts";
 import { CHOICE_RANKS, WEAPON_GROUP_CLASS } from "./class-rules.ts";
+import { raiseArchetypeRanks } from "./dedications.ts";
 import type { Casting, ClassChoice, ClassLevel, ClassOption, Draft, LevelChoices, RankValue, Save } from "./types.ts";
 
 export const MAX_LEVEL = 20;
@@ -58,6 +59,7 @@ export function classRanks(d: Draft, cls: ClassOption | undefined, chosen: Class
     if (level.saveRank && save) raise({ [save]: level.saveRank });
   }
   for (const choice of chosen) for (const step of CHOICE_RANKS[choice.id] ?? []) if (step.level <= d.level) raise(step.ranks);
+  raiseArchetypeRanks(d, ranks);
   return ranks;
 }
 

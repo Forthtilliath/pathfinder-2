@@ -7,7 +7,8 @@ import { newId, parseCharacter, type SavedCharacter } from "./portfolio.ts";
 
 const FORMAT = "pf2-personnages";
 const VERSION = 1;
-export const MAX_FILE_BYTES = 2_000_000;
+/** Room for the notes of 20 levels in every character. */
+export const MAX_FILE_BYTES = 6_000_000;
 export const MAX_FILE_CHARACTERS = 200;
 
 export type ImportResult = { ok: true; characters: SavedCharacter[] } | { ok: false; error: string };

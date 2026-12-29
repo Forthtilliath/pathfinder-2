@@ -1,6 +1,7 @@
 /** Attack and damage of the fist and of each weapon owned. */
 import { signed } from "./attributes.ts";
 import { DEX_DAMAGE_CHOICE, FIST_DICE } from "./class-rules.ts";
+import { dedications } from "./dedications.ts";
 import { groupRank, proficiency, type Ranks } from "./levels.ts";
 import { favoredWeapons, type RulesIndex } from "./rules.ts";
 import type { Attribute, ClassChoice, ClassOption, Draft, ItemOption, RankValue } from "./types.ts";
@@ -48,7 +49,7 @@ function damageBonus(w: Weapon, mods: Record<Attribute, number>, dexDamage: bool
 
 export function strikes(d: Draft, ix: RulesIndex, mods: Record<Attribute, number>, cls: ClassOption | undefined, chosen: ClassChoice[], ranks: Ranks): Strike[] {
   const dexDamage = chosen.some((c) => c.id === DEX_DAMAGE_CHOICE);
-  const fistDie = FIST_DICE[cls?.id ?? ""];
+  const fistDie = [cls?.id ?? "", ...dedications(d).map((ded) => ded.rule.classId)].map((id) => FIST_DICE[id]).find((die) => !!die);
   const fist = fistDie ? { ...FIST, damage: `${fistDie} C` } : FIST;
   const favored = new Set(favoredWeapons(d, ix).map((w) => w.id));
   const owned = d.weapons.flatMap((id) => {

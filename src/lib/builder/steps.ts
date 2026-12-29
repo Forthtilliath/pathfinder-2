@@ -1,5 +1,7 @@
 /** The steps of the builder and what is still missing in each. */
-import { FREE_BOOSTS, chosenOptions, extraFeatLimit, givenTradition, pick, type RulesIndex, skillPlan } from "./rules.ts";
+import { archetypeSpellIssues, dedicationMissing } from "./archetype-checks.ts";
+import { dedications } from "./dedications.ts";
+import { FREE_BOOSTS, chosenOptions, extraFeatLimit, type FeatSlot, givenTradition, pick, type RulesIndex, skillPlan } from "./rules.ts";
 import { gainedLevels, groupRank, LEVEL_BOOSTS, levelChoices, spellsToPick } from "./levels.ts";
 import { formatMoney, ownedItems, STARTING_MONEY } from "./sheet.ts";
 import type { Draft } from "./types.ts";
@@ -12,6 +14,13 @@ export interface StepDef {
   title: string;
   intro: string;
 }
+
+export const FEAT_SLOT_TITLES: { slot: FeatSlot; title: string }[] = [
+  { slot: "classFeat", title: "Don de classe" },
+  { slot: "ancestryFeat", title: "Don ancestral" },
+  { slot: "generalFeat", title: "Don général" },
+  { slot: "skillFeat", title: "Don de compétence" },
+];
 
 const STEPS: StepDef[] = [
   { id: "concept", label: "Idée", title: "Qui voulez-vous jouer ?", intro: "Un nom et une idée en quelques mots suffisent. Tout reste modifiable jusqu'à la fin." },
@@ -28,9 +37,11 @@ const STEPS: StepDef[] = [
   { id: "finish", label: "Bilan", title: "Votre personnage", intro: "Tout ce qui est fait, et ce qui manque encore. Vous pouvez revenir à n'importe quelle étape." },
 ];
 
-/** The spells step only exists for spellcasting classes, the levels one from level 2. */
+export const castsSpells = (d: Draft, ix: RulesIndex): boolean => !!pick(ix.classes, d.classId)?.casting || dedications(d).some((ded) => ded.rule.casting);
+
+/** The spells step only exists for spellcasting classes and archetypes, the levels one from level 2. */
 export const visibleSteps = (d: Draft, ix: RulesIndex): StepDef[] =>
-  STEPS.filter((s) => (s.id === "spells" ? !!pick(ix.classes, d.classId)?.casting : s.id !== "levels" || d.level > 1));
+  STEPS.filter((s) => (s.id === "spells" ? castsSpells(d, ix) : s.id !== "levels" || d.level > 1));
 
 const count = (n: number, singular: string, plural = `${singular}s`) => `${n} ${n > 1 ? plural : singular}`;
 
@@ -81,7 +92,7 @@ export function levelMissing(d: Draft, ix: RulesIndex, level: number): string[] 
     [!!gains.saveRank && !c.save, "jet de sauvegarde"],
     [level === 5 && !!groupRank(d, "simple") && !d.weaponGroup, "groupe d'armes"],
   ];
-  return missing.flatMap(([open, label]) => (open ? [label] : []));
+  return [...missing.flatMap(([open, label]) => (open ? [label] : [])), ...dedications(d).flatMap((ded) => (ded.level === level ? dedicationMissing(ded, d, ix) : []))];
 }
 
 function levelIssues(d: Draft, ix: RulesIndex): string[] {
@@ -118,6 +129,7 @@ function extraIssues(d: Draft, ix: RulesIndex): string[] {
     ...(d.bonusFeats === null ? ["Indiquez combien de dons votre MJ vous accorde, ou « Aucun »."] : []),
     ...(left > 0 ? [`Choisissez encore ${count(left, "don")}.`] : []),
     ...(left < 0 ? [`Retirez ${count(-left, "don")}, ou augmentez le nombre accordé.`] : []),
+    ...dedications(d).flatMap((ded) => (ded.level === null ? dedicationMissing(ded, d, ix).map((m) => `Complétez : ${m}.`) : [])),
   ];
 }
 
@@ -147,7 +159,7 @@ export function stepIssues(step: StepId, d: Draft, ix: RulesIndex): string[] {
     case "levels":
       return levelIssues(d, ix);
     case "spells":
-      return spellIssues(d, ix);
+      return [...spellIssues(d, ix), ...archetypeSpellIssues(d, ix)];
     case "equipment":
       return equipmentIssues(d, ix);
     case "extras":

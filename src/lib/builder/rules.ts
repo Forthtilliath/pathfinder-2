@@ -1,7 +1,8 @@
 /** What the choices made so far allow, and the cleanup of the choices they no longer allow. */
+import { archetypeName, dedications, dedicationSkills, fitArchetypes, isOwnDedication, takenAbove } from "./dedications.ts";
 import { LIST_LIMITS } from "./draft.ts";
 import { groupRank, increasedSkills, LEVEL_BOOSTS, levelChoices, maxSpellRank, saveOptions, skillCap } from "./levels.ts";
-import { ATTRIBUTES, type Attribute, type BuilderData, type ClassChoice, type ClassLevel, type ClassOption, type Draft, type FeatOption, type LevelChoices, type LevelData, type Slot, type Tradition } from "./types.ts";
+import { ATTRIBUTES, type Attribute, type BuilderData, type ClassChoice, type ClassLevel, type ClassOption, type Draft, type FeatOption, type Gifts, type LevelChoices, type LevelData, type Slot, type Tradition } from "./types.ts";
 
 type ById<T> = Map<string, T>;
 export type RulesIndex = { [K in keyof BuilderData]: ById<BuilderData[K][number]> };
@@ -84,6 +85,8 @@ export interface SkillPlan {
   granted: Map<string, string>;
   /** Skills the player may still choose freely (Lore included). */
   picks: number;
+  /** Skills each dedication lets the player choose one from, by feat; none when all are already given. */
+  choices: Map<string, string[]>;
 }
 
 export function skillPlan(d: Draft, ix: RulesIndex): SkillPlan {
@@ -99,15 +102,31 @@ export function skillPlan(d: Draft, ix: RulesIndex): SkillPlan {
   ];
   const granted = new Map<string, string>();
   let duplicates = 0;
-  for (const [source, ids] of sources) {
+  const give = (source: string, ids: string[]) => {
     for (const id of ids) {
       if (granted.has(id)) duplicates++;
       else granted.set(id, source);
     }
+  };
+  for (const [source, ids] of sources) give(source, ids);
+  const choices = new Map<string, string[]>();
+  let archetypePicks = 0;
+  for (const ded of dedications(d)) {
+    const skills = dedicationSkills(ded, d, ix);
+    const source = `archétype ${archetypeName(ded, ix)}`;
+    archetypePicks += skills.picks;
+    give(source, skills.granted);
+    if (!skills.choice.length) continue;
+    const offered = skills.choice.filter((id) => !granted.has(id));
+    if (!offered.length) duplicates++;
+    else {
+      choices.set(ded.id, offered);
+      if (ded.choices.skill && offered.includes(ded.choices.skill)) give(source, [ded.choices.skill]);
+    }
   }
-  const open = (background?.skillPicks ?? 0) + (cls?.skillPicks ?? 0) + chosen.reduce((n, c) => n + c.skillPicks, 0);
+  const open = (background?.skillPicks ?? 0) + (cls?.skillPicks ?? 0) + chosen.reduce((n, c) => n + c.skillPicks, 0) + archetypePicks;
   const intelligence = cls ? attributeModifiers(d, ix).int : 0;
-  return { granted, picks: Math.max(0, open + duplicates + intelligence) };
+  return { granted, picks: Math.max(0, open + duplicates + intelligence), choices };
 }
 
 /** Tradition set by the class or one of its choices; undefined when the player has to say. */
@@ -140,7 +159,8 @@ export function featFits(slot: FeatSlot, feat: FeatOption | undefined, level: nu
   if (slot === "ancestryFeat") return ancestryFeats.has(feat.id);
   if (slot === "skillFeat") return feat.category === "Compétence";
   if (slot === "generalFeat") return feat.category === "Général" || feat.category === "Compétence";
-  return feat.category === "Archétype" || cls.feats.includes(feat.id);
+  if (feat.category !== "Archétype") return cls.feats.includes(feat.id);
+  return !isOwnDedication(feat.id, cls.id);
 }
 
 const FEAT_SLOTS: FeatSlot[] = ["ancestryFeat", "classFeat", "generalFeat", "skillFeat"];
@@ -157,8 +177,22 @@ export const openFeats = (d: Draft, ix: RulesIndex): { count: number; source: st
 
 const giftSources = (d: Draft, ix: RulesIndex) => {
   const cls = pick(ix.classes, d.classId);
-  return [pick(ix.heritages, d.heritage), cls, ...chosenOptions(d, cls)].filter((s) => !!s);
+  const own = [pick(ix.heritages, d.heritage), cls, ...chosenOptions(d, cls)].filter((s) => !!s);
+  return [...own.map(({ name, gifts }) => ({ name, gifts })), ...archetypeGifts(d, ix)];
 };
+
+/** Feats given by the dedications, and those opened by feats such as "Manœuvre basique". */
+function archetypeGifts(d: Draft, ix: RulesIndex): { name: string; gifts: Gifts }[] {
+  const given = dedications(d).map(({ id, rule }) => ({
+    name: ix.feats.get(id)?.name ?? "",
+    gifts: { feats: (rule.feats ?? []).flatMap((f) => ix.feats.get(f) ?? []).map(({ id, name }) => ({ id, name, level: 1 })), open: rule.openFeats ?? 0 },
+  }));
+  const opened = takenAbove(d).flatMap(({ id }) => {
+    const feat = ix.feats.get(id);
+    return feat?.opens ? [{ name: feat.name, gifts: { feats: [], open: feat.opens } }] : [];
+  });
+  return [...given, ...opened];
+}
 
 /** Feats the player may add beyond those of the levels. */
 export const extraFeatLimit = (d: Draft, ix: RulesIndex): number => openFeats(d, ix).reduce((n, o) => n + o.count, 0) + (d.bonusFeats ?? 0);
@@ -220,8 +254,10 @@ export function reconcile(input: Draft, ix: RulesIndex): Draft {
   d.keyAttribute = keys.length === 1 ? keys[0] : d.keyAttribute && keys.includes(d.keyAttribute) ? d.keyAttribute : null;
   d.freeBoosts = [...new Set(d.freeBoosts)].slice(0, FREE_BOOSTS);
 
-  const { granted } = skillPlan(d, ix);
+  const { granted, choices } = skillPlan(d, ix);
   d.skills = [...new Set(d.skills)].filter((id) => ix.skills.has(id) && !granted.has(id));
+
+  d.archetypes = fitArchetypes(d, ix, choices);
 
   // Level by level: each one depends on the choices kept before it. Levels above the current one wait untouched.
   const openFeats = new Set(ancestryFeatIds(d, ix));
@@ -245,7 +281,7 @@ export function reconcile(input: Draft, ix: RulesIndex): Draft {
   d.shield = keep(d.shield, isKind(d.shield, "shield"));
   d.weapons = [...new Set(d.weapons)].filter((id) => isKind(id, "weapon")).slice(0, LIST_LIMITS.weapons);
   d.gear = d.gear.filter((g) => isKind(g.id, "gear") && g.quantity > 0).slice(0, LIST_LIMITS.gear);
-  d.extraFeats = [...new Set(d.extraFeats)].filter((id) => ix.feats.has(id) && (!taken.has(id) || ix.feats.get(id)?.repeatable)).slice(0, LIST_LIMITS.extraFeats);
+  d.extraFeats = [...new Set(d.extraFeats)].filter((id) => ix.feats.has(id) && !isOwnDedication(id, d.classId) && (!taken.has(id) || ix.feats.get(id)?.repeatable)).slice(0, LIST_LIMITS.extraFeats);
   return d;
 }
 
