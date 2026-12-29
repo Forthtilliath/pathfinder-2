@@ -93,6 +93,14 @@ Ajouter une collection : un adaptateur dans `adapters.ts` et une entrée dans `s
 
 Le code (fichiers, fonctions, propriétés) est en anglais ; les chemins d'URL et le contenu des pages sont en français.
 
+## Créateur de personnage
+
+`/creer-un-personnage/` mène du nom à la feuille en PDF, du niveau 1 au niveau 20. `/mes-personnages/` liste ceux du navigateur, avec export et import. `/exemples-de-personnages/` montre des personnages terminés, en lecture seule, chacun sur sa page. Rien n'est envoyé.
+
+- `src/lib/builder/progression.ts` retrace le personnage niveau par niveau en rejouant les règles, sans rien enregistrer. Seules les notes du joueur le sont (`journal`).
+- Le multiclassage passe par les archétypes : `src/lib/builder/archetype-rules.ts` dit ce que donne le don de dévouement de chaque classe (le texte importé ne le dit qu'en phrases), `dedications.ts` l'applique. Les conditions d'attribut et l'ordre des dévouements sont signalés, pas imposés. Le DD de la deuxième classe n'est pas calculé.
+- `src/lib/builder/examples/` contient les personnages d'exemple : des choix de joueur ordinaires, avec des options courantes seulement. Les tests refusent un exemple incomplet ou un choix que les règles retirent. Les prérequis des dons ne sont pas contrôlés par le site : vérifiez-les à la main.
+
 ## Sécurité
 
 Le HTML des pages vient de sources tierces (pathfinder-fr, Archives of Nethys, Foundry, traduction automatique) et il est rendu avec `set:html`. L'import le filtre donc par liste blanche (`scripts/import/sanitize.ts`) : aucun script, gestionnaire d'événement, style ni lien `javascript:` ne peut atteindre le site. Toute nouvelle sortie HTML doit passer par `toHtml()` dans `index.ts`. Seul l'attribut `data-preview` est conservé, et seulement au format `section/identifiant`.
