@@ -4,7 +4,11 @@
  * notice (Paizo Community Use Policy) with the data and build dates.
  */
 import { COLLECTIONS } from "../lib/collections";
+import { BUILDER_PATH, CHARACTERS_PATH, EXAMPLES_PATH } from "../lib/builder/links";
 import { meta, pageCount } from "../lib/data";
+
+/** The same site for the other game. */
+const SISTER_SITE = "https://dnd-5.vercel.app/";
 
 const sections = COLLECTIONS.filter((c) => c.nav && pageCount(c.path) > 0).map((c) => ({ href: `/${c.path}/`, title: c.title }));
 const total = Object.values(meta.counts).reduce((a, b) => a + (b ?? 0), 0);
@@ -37,11 +41,15 @@ const buildDate = new Date();
       <p class="footer-title" id="footer-site">Le site</p>
       <ul>
         <li><a href="/">Accueil</a></li>
+        <li><a href={BUILDER_PATH}>Créer un personnage</a></li>
+        <li><a href={CHARACTERS_PATH}>Mes personnages</a></li>
+        <li><a href={EXAMPLES_PATH}>Exemples de personnages</a></li>
         <li><button type="button" class="footer-link" data-open-search>Rechercher</button></li>
         <li><a href="/sources/">Sources et remerciements</a></li>
         <li><a href="/sources/#livres">Livres de base et licence ORC</a></li>
         <li><a href="/sources/#images">Crédits des images</a></li>
         <li><a href="/sources/#traductions-du-site">Traductions du site</a></li>
+        <li><a href={SISTER_SITE}>Dungeons &amp; Dragons 5 en français</a></li>
       </ul>
     </nav>
   </div>
@@ -49,7 +57,7 @@ const buildDate = new Date();
   <div class="footer-legal">
     <p>
       Site non officiel, ni publié ni approuvé par Paizo. Pathfinder est une marque de Paizo Inc., traduite en français
-      par Black Book Éditions ; marques et images de Paizo utilisées selon sa
+      par Black Book Éditions ; marques et images de Paizo utilisées selon sa{" "}
       <a href="https://paizo.com/licenses/communityuse">Community Use Policy</a>. Règles publiées sous licence ORC.
     </p>
     <p class="footer-meta">
